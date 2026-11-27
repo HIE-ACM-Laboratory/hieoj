@@ -70,7 +70,7 @@
                 </div>
                 <div class="oj-ticket-row">
                     <span class="lbl"><?php echo (isset($MSG_PROBLEM)?$MSG_PROBLEM:"Problem"); ?></span>
-                    <span class="val"><?php echo isset($view_pid)?htmlentities((isset($PID[$view_pid])?$PID[$view_pid]:$view_pid),ENT_QUOTES,"UTF-8"):""; ?></span>
+                    <span class="val"><?php echo isset($view_pid)?htmlentities(oj_contest_problem_label($view_pid),ENT_QUOTES,"UTF-8"):""; ?></span>
                 </div>
                 <div class="oj-ticket-row">
                     <span class="lbl">Balloon Color</span>

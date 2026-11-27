@@ -3,7 +3,8 @@
             $show_title="P$id - ".$row['title']." - $OJ_NAME";
           }else{
             $id=$row['problem_id'];
-            $show_title="问题 ".$PID[$pid].": ".$row['title']." - $OJ_NAME";
+            $contest_problem_label = oj_contest_problem_label($pid);
+            $show_title="问题 ".$contest_problem_label.": ".$row['title']." - $OJ_NAME";
           }
 ?>
 <?php include("template/$OJ_TEMPLATE/header.php");?>
@@ -101,7 +102,7 @@ body.oj-desktop .oj-pd-side .oj-empty { padding:8px 0 !important; font-size:13px
   <div class="oj-card oj-pd-header">
     <div>
       <h1 class="oj-pd-title">
-        <span class="oj-pd-id"><?php echo $pr_flag ? $id : $PID[$pid]; ?></span>
+        <span class="oj-pd-id"><?php echo $pr_flag ? $id : $contest_problem_label; ?></span>
         <?php echo $row['title']; ?>
         <?php if($row['defunct']=="Y") echo '<span class="oj-pd-tag-defunct">未公开</span>'; ?>
       </h1>
@@ -202,7 +203,7 @@ body.oj-desktop .oj-pd-side .oj-empty { padding:8px 0 !important; font-size:13px
           <a class="oj-btn oj-btn-primary" href="<?php echo $pr_flag ? "submitpage.php?id=$id".$ojAdventureQuery : "submitpage.php?cid=$cid&pid=$pid&langmask=$langmask"; ?>">提交代码</a>
         </div>
         <nav class="oj-side-actions" aria-label="题目操作">
-          <a href="<?php echo $pr_flag ? "status.php?problem_id=$id".$ojAdventureQuery : "status.php?problem_id=$PID[$pid]&cid=$cid"; ?>"><i class="file icon" aria-hidden="true"></i>提交记录</a>
+          <a href="<?php echo $pr_flag ? "status.php?problem_id=$id".$ojAdventureQuery : "status.php?problem_id=$contest_problem_label&cid=$cid"; ?>"><i class="file icon" aria-hidden="true"></i>提交记录</a>
           <?php if($pr_flag){ ?>
           <a href="problemstatus.php?id=<?php echo $id; ?>"><i class="signal icon" aria-hidden="true"></i>统计</a>
           <a href="discuss.php?pid=<?php echo $id; ?>"><i class="clipboard icon" aria-hidden="true"></i><?php echo $MSG_BBS; ?></a>

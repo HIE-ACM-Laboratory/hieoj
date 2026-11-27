@@ -47,12 +47,11 @@
 <tbody>
 <?php
 for ($i=0;$i<$pid_cnt;$i++){
-if(!isset($PID[$i])) $PID[$i]="";
 if ($i&1)
 echo "<tr align=center class=oddrow><td>";
 else
 echo "<tr align=center class=evenrow><td>";
-echo "<a href='problem.php?cid=$cid&pid=$i'>$PID[$i]</a>";
+echo "<a href='problem.php?cid=$cid&pid=$i'>".oj_contest_problem_label($i)."</a>";
 for ($j=0;$j<count($language_name)+11;$j++) {
 if(!isset($R[$i][$j])) $R[$i][$j]="";
 echo "<td>".$R[$i][$j];

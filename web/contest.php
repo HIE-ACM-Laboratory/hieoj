@@ -196,14 +196,15 @@ if(isset($_GET['cid'])){
   }
 
   foreach($result as $row){
+    $problem_num = intval($row['pnum']);
     $view_problemset[$cnt][0] = "";
     if(isset($_SESSION[$OJ_NAME.'_'.'user_id'])){
-        if(isset($my_ac[$cnt])) $view_problemset[$cnt][0] = "<font color=green>Y</font>";
-        else if(isset($my_sub[$cnt])) $view_problemset[$cnt][0] = "<font color=red>N</font>";
+        if(isset($my_ac[$problem_num])) $view_problemset[$cnt][0] = "<font color=green>Y</font>";
+        else if(isset($my_sub[$problem_num])) $view_problemset[$cnt][0] = "<font color=red>N</font>";
     }
 
-    $view_problemset[$cnt][1] = $row['pid']." Problem &nbsp;".$PID[$cnt];
-    $view_problemset[$cnt][2] = "<a href='problem.php?cid=$cid&pid=$cnt'>".$row['title']."</a>";
+    $view_problemset[$cnt][1] = $row['pid']." Problem &nbsp;".oj_contest_problem_label($problem_num);
+    $view_problemset[$cnt][2] = "<a href='problem.php?cid=$cid&pid=$problem_num'>".$row['title']."</a>";
     $view_problemset[$cnt][3] = $row['source'];
     $view_problemset[$cnt][4] = $row['accepted'];
     $view_problemset[$cnt][5] = $row['submit'] ;

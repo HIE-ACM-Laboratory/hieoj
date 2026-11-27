@@ -297,17 +297,17 @@ function TeamCompare(a, b) {
 
 /**
  * Board对象
- * @param {int}         problemCount    题目数量
+ * @param {string[]}    problemLabels   题目编号
  * @param {Array<int>}  medalCounts     奖牌数,无特等奖则为3个数,有特等奖则为4个数,第一个为特等奖
  * @param {Date}        startTime       比赛开始时间
  * @param {Date}        freezeBoardTime 封榜时间
  */
-function Board(problemCount, medalCounts, startTime, freezeBoardTime, cid) {
-    this.problemCount = problemCount; //题目数量
+function Board(problemLabels, medalCounts, startTime, freezeBoardTime, cid) {
+    this.problemCount = problemLabels.length; //题目数量
     this.medalCounts = medalCounts; //奖牌数数组,无特等奖则为3个数,有特等奖则为4个数，第一个为特等奖
     this.medalRanks = []; //每个奖牌的最后一名的RANK值
     this.medalStr = ["gold", "silver", "bronze"];
-    this.problemList = []; //题目alphabetId编号列表
+    this.problemList = problemLabels;
     this.startTime = startTime;
     this.freezeBoardTime = freezeBoardTime;
     this.teamList = []; //从服务器获取的teamList，为teamId与Team对象的映射
@@ -317,11 +317,6 @@ function Board(problemCount, medalCounts, startTime, freezeBoardTime, cid) {
     this.teamCount = 0; //队伍数量
     this.displayTeamPos = 0; //当前展示的队伍位置
     this.noAnimate = true; //当前无动画进行
-
-    //根据题目数量设置alphabetId
-    var problemLabels = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    for (var i = 0; i < problemCount; i++)
-        this.problemList.push(problemLabels.charAt(i));
 
     //计算medalRanks
     this.medalRanks[0] = medalCounts[0];

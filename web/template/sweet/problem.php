@@ -32,8 +32,8 @@
       }else{
         //$PID="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         $id=$row['problem_id'];
-        echo "<title>$MSG_PROBLEM ".$PID[$pid].": ".$row['title']." </title>";
-        echo "<center><h3>$MSG_PROBLEM ".$PID[$pid].": ".$row['title']."</h3>";
+        echo "<title>$MSG_PROBLEM ".oj_contest_problem_label($pid).": ".$row['title']." </title>";
+        echo "<center><h3>$MSG_PROBLEM ".oj_contest_problem_label($pid).": ".$row['title']."</h3>";
       }
 
       echo "<span class=green>$MSG_Time_Limit: </span>".$row['time_limit']." Sec&nbsp;&nbsp;";

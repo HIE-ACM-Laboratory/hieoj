@@ -257,7 +257,11 @@ function do_test_run(){
 	document.getElementById("frmSolution").target="testRun";
 	//$("#hide_source").val(editor.getValue());
 	//document.getElementById("frmSolution").submit();
-	$.post("submit.php?ajax",$("#frmSolution").serialize(),function(data){fresh_result(data);});
+	$.post("submit.php?ajax",$("#frmSolution").serialize(),function(data){fresh_result(data);})
+		.fail(function(){
+			if (tb != null) $(tb).text("保存运行请求失败，请保留代码并稍后重试。");
+			count=0;
+		});
   	$("#Submit").prop('disabled', true);
   	$("#TestRub").prop('disabled', true);
 	problem_id.value=-problem_id.value;

@@ -14,7 +14,28 @@ $judge_color=Array(
 
 $language_name=Array("C","C++","Pascal","Java","Ruby","Bash","Python","PHP","Perl","C#","Obj-C","FreeBasic","Scheme","Clang","Clang++","Lua","JavaScript","Go","Other Language");
 $language_ext=Array( "c", "cc", "pas", "java", "rb", "sh", "py", "php","pl", "cs","m","bas","scm","c","cc","lua","js","go" );
-$PID="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+const OJ_CONTEST_LEGACY_PROBLEM_LABELS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+function oj_contest_problem_label(?int $num): string
+{
+    if ($num === null || $num < 0) return '';
+    return OJ_CONTEST_LEGACY_PROBLEM_LABELS[$num] ?? ('P' . ($num + 1));
+}
+
+function oj_contest_problem_num(string $label): ?int
+{
+    if (strlen($label) === 1) {
+        $num = strpos(OJ_CONTEST_LEGACY_PROBLEM_LABELS, $label);
+        return $num === false ? null : $num;
+    }
+    if (($label[0] ?? '') !== 'P') return null;
+
+    $ordinal = filter_var(substr($label, 1), FILTER_VALIDATE_INT, ['options' => [
+        'min_range' => strlen(OJ_CONTEST_LEGACY_PROBLEM_LABELS) + 1,
+        'max_range' => 2147483648,
+    ]]);
+    return $ordinal !== false && 'P' . $ordinal === $label ? $ordinal - 1 : null;
+}
 $ball_color=Array('#66cccc','red','green','pink','yellow','violet','magenta','maroon','olive','chocolate');
 $ball_name=Array('蒂芙妮蓝','红','green','pink','yellow','violet','magenta','maroon','olive','chocolate');
 ?>

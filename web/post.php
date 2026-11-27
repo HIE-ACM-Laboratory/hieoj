@@ -24,16 +24,11 @@ if ($_REQUEST['action']=='new'){
             $cid=intval($_REQUEST['cid']);
         else
             $cid=0;
-        if($pid==0){
-            if($cid>0){
-                $problem_id=htmlentities($_POST['pid'],ENT_QUOTES,'UTF-8');
-//					echo "problem_id:".$problem_id;
-                $num=strpos($PID,$problem_id);
-//					echo "num:$num";
-                $pid=pdo_query("select problem_id from contest_problem where contest_id=? and num=?",$cid,$num)[0][0];
-//					echo "pid:$pid";
+        if ($cid > 0 && isset($_POST['pid'])) {
+            $num = oj_contest_problem_num((string)$_POST['pid']);
+            if ($num !== null) {
+                $pid = pdo_query("SELECT problem_id FROM contest_problem WHERE contest_id=? AND num=?", $cid, $num)[0][0] ?? 0;
             }
-
         }
         $sql="INSERT INTO `topic` (`title`, `author_id`, `cid`, `pid`) values(?,?,?,?)";
         //echo $sql;

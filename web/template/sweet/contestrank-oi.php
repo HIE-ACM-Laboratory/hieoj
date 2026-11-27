@@ -43,7 +43,7 @@ if($OJ_MEMCACHE){
 <table id=rank><thead><tr class=toprow align=center><td class="{sorter:'false'}" width=5%>Rank<th width=10%>User</th><th width=10%>Nick</th><th width=5%>Solved</th><th width=5%>Penalty</th><th align="center">Mark</th>
 <?php
 for ($i=0;$i<$pid_cnt;$i++)
-echo "<td><a href=problem.php?cid=$cid&pid=$i>$PID[$i]</a></td>";
+echo "<td><a href=problem.php?cid=$cid&pid=$i>".oj_contest_problem_label($i)."</a></td>";
 echo "</tr></thead>\n<tbody>";
 for ($i=0;$i<$user_cnt;$i++){
 if ($i&1) echo "<tr class=oddrow align=center>\n";

@@ -4,6 +4,17 @@
 以下保留为后续迁移、恢复时的操作原则。
 不能把根 Compose 直接覆盖到旧生产编排目录：卷名、密码管理、源码来源与判题挂载均已变化。
 
+## 现有卷升级：比赛题目序号
+
+提交表 `solution.num` 的类型需与 `contest_problem.num` 一致。旧库的 `TINYINT` 无法保存 128 及以上的序号。全新数据库直接使用 `INT`，已有数据库先备份，再在提交低峰执行聚焦迁移。迁移可重复运行，保留原有序号和非比赛提交的默认值 `-1`。
+
+```bash
+docker compose exec -T db sh -c 'MYSQL_PWD="$(cat /run/oj-secrets/root-password)" mariadb -uroot jol' < docker/db/contest-problem-num.sql
+docker compose exec -T db sh -c 'MYSQL_PWD="$(cat /run/oj-secrets/root-password)" mariadb -uroot jol -e "SHOW COLUMNS FROM solution LIKE '\''num'\''"'
+```
+
+扩列需要复制提交表，执行期间提交和判题结果写入可能短暂等待。确认 `solution.num` 为 `INT` 后发布 Web，检查旧题号链接和 `P63` 之后的题目及提交记录。Web 回滚可以继续使用扩列后的数据库。
+
 ## 现有卷升级：今日冒险金币（adventure_reward）
 
 `coin_ledger.kind` 的旧 enum 不含 `adventure_reward`。只重建镜像或重启容器**不会**升级已有数据卷：

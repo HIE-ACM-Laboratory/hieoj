@@ -142,7 +142,7 @@ if (isset($_GET['problem_id'])&&$_GET['problem_id']!=""){
 
     if(isset($_GET['cid'])){
         $problem_id=htmlentities($_GET['problem_id'],ENT_QUOTES,'UTF-8');
-        $num=strpos($PID,$problem_id);
+        $num=oj_contest_problem_num($problem_id) ?? -1;
         $sql=$sql."AND solution.num='".$num."' ";
         $str2=$str2."&problem_id=".$problem_id;
 
@@ -324,7 +324,7 @@ for ($i=0;$i<$rows_cnt;$i++){
     if ($row['contest_id']>0) {
         $view_status[$i][3]= "<div class=center><a href='problem.php?cid=".$row['contest_id']."&pid=".$row['num']."'>";
         if(isset($cid)){
-            $view_status[$i][3].= $PID[$row['num']];
+            $view_status[$i][3].= oj_contest_problem_label($row['num']);
         }else{
             $view_status[$i][3].= $row['problem_id'];
         }

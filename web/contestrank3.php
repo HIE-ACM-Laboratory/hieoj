@@ -62,7 +62,7 @@ function getProblemMapByCid($OJ_MEMCACHE,$cid) {
     $arr = array();
     for($i=0;$i<count($proList);$i++) {
         $row = $proList[$i];
-        $arr[$row['problem_id']] = chr(65+$row['num']);
+        $arr[$row['problem_id']] = oj_contest_problem_label($row['num']);
     }
     //print_r($arr);
     return $arr;
@@ -237,7 +237,10 @@ if (isset($_GET['type'])&&$_GET['type']=='json') {
 	$lock = $end_time - ($end_time - $start_time) * $OJ_RANK_LOCK_PERCENT;
 	$start_time_str = date("Y-m-d H:i:s",$start_time);
 	$lock_time_str = date("Y-m-d H:i:s",$lock);
-$problem_num = mysql_query_cache("select count(distinct problem_id ) from contest_problem where contest_id=?",$cid)[0][0];
+$problem_slots = pdo_query("SELECT num FROM contest_problem WHERE contest_id=? ORDER BY num", $cid);
+$problem_labels = array_map(static function ($slot) {
+    return oj_contest_problem_label($slot['num']);
+}, $problem_slots ?: []);
 $team_num=mysql_query_cache("select count(distinct user_id ) from solution where contest_id=?",$cid)[0][0];
 $gold_num=intval($team_num*0.05);
 $silver_num=intval($team_num*0.15);

@@ -415,7 +415,7 @@ CREATE TABLE `solution` (
   `ip` char(46) NOT NULL DEFAULT '',
   `contest_id` int(11) DEFAULT NULL,
   `valid` tinyint(4) NOT NULL DEFAULT 1,
-  `num` tinyint(4) NOT NULL DEFAULT -1,
+  `num` int(11) NOT NULL DEFAULT -1,
   `code_length` int(11) NOT NULL DEFAULT 0,
   `judgetime` timestamp NULL DEFAULT current_timestamp(),
   `pass_rate` decimal(3,2) NOT NULL DEFAULT 0.00,

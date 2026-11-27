@@ -15,7 +15,7 @@
 		$cid=intval($_GET['cid']);
 		if($pid>0){
 		  $pid=pdo_query("select num from contest_problem where problem_id=? and contest_id=?",$pid,$cid)[0][0];
-		  $pid=$PID[$pid];
+		  $pid=oj_contest_problem_label($pid);
 		}
 	}else{
 		$cid=0;

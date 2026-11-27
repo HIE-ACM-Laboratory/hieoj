@@ -15,7 +15,7 @@
 <?php
 echo "<h2>".htmlentities(str_replace("\n\r","\n",$view_user),ENT_QUOTES,"utf-8")."\n";
 echo "-".htmlentities(str_replace("\n\r","\n",$view_school),ENT_QUOTES,"utf-8")."-".htmlentities(str_replace("\n\r","\n",$view_nick),ENT_QUOTES,"utf-8")."\n"."</h2>";
-echo "Problem ".$PID[$view_pid]."<br>";
+echo "Problem ".oj_contest_problem_label($view_pid)."<br>";
 echo "Balloon Color: <font color='".$ball_color[$view_pid]."'>".$ball_name[$view_pid]."</font><br>";
 ?>
 <input onclick="window.print();" type="button" value="<?php echo $MSG_PRINTER?>">

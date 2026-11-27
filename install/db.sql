@@ -139,7 +139,7 @@ CREATE TABLE IF NOT EXISTS `solution` (
   `ip` char(46) NOT NULL,
   `contest_id` int(11) DEFAULT 0,
   `valid` tinyint(4) NOT NULL DEFAULT '1',
-  `num` tinyint(4) NOT NULL DEFAULT '-1',
+  `num` int(11) NOT NULL DEFAULT '-1',
   `code_length` int(11) NOT NULL DEFAULT 0,
   `judgetime` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `pass_rate` DECIMAL(4,3) UNSIGNED NOT NULL DEFAULT 0,

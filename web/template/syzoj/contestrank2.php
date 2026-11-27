@@ -91,7 +91,7 @@ table#rank.replaying thead{ pointer-events:none; opacity:.6; }
           <th>Nick</th>
           <th>Solved</th>
           <th>Penalty</th>
-<?php for($i=0;$i<$pid_cnt;$i++) echo '<th class="cr2-p"><a href="problem.php?cid='.$cid.'&amp;pid='.$i.'" title="Problem '.$PID[$i].'">'.$PID[$i].'</a></th>'; ?>
+<?php for($i=0;$i<$pid_cnt;$i++) echo '<th class="cr2-p"><a href="problem.php?cid='.$cid.'&amp;pid='.$i.'" title="Problem '.oj_contest_problem_label($i).'">'.oj_contest_problem_label($i).'</a></th>'; ?>
         </tr>
       </thead>
       <tbody>

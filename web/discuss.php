@@ -107,7 +107,7 @@ if($sort=="hot") $qs.="&sort=hot";
           if ($pid!=0){
             if($cid!=0){
               $PAL=pdo_query("select num from contest_problem where contest_id=? and problem_id=?",$cid,$pid)[0][0];
-              echo " <span class=\"oj-meta-dot\">/</span> <a href=\"discuss.php?pid=$pid&cid=$cid\">Problem ".$PID[$PAL]."</a>";
+              echo " <span class=\"oj-meta-dot\">/</span> <a href=\"discuss.php?pid=$pid&cid=$cid\">Problem ".oj_contest_problem_label($PAL)."</a>";
             }else{
               echo " <span class=\"oj-meta-dot\">/</span> <a href=\"discuss.php?pid=$pid\">Problem ".$pid."</a>";
             }
@@ -165,7 +165,7 @@ if($sort=="hot") $qs.="&sort=hot";
             </div>
             <div class="oj-topic-meta">
               <?php if ($row['pid']!=0){ ?>
-                <?php if($row['cid']){ ?><a class="oj-pid" href="discuss.php?pid=<?php echo $row['pid']; ?>&cid=<?php echo $row['cid']; ?>"><?php echo $PID[$row['num']]; ?></a>
+                <?php if($row['cid']){ ?><a class="oj-pid" href="discuss.php?pid=<?php echo $row['pid']; ?>&cid=<?php echo $row['cid']; ?>"><?php echo oj_contest_problem_label($row['num']); ?></a>
                 <?php }else{ ?><a class="oj-pid" href="discuss.php?pid=<?php echo $row['pid']; ?>">P<?php echo $row['pid']; ?></a><?php } ?>
                 <span class="oj-meta-dot">·</span>
               <?php } ?>

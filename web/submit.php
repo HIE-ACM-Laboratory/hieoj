@@ -228,18 +228,41 @@ if((~$OJ_LANGMASK)&(1<<$language)){
         $insert_id= pdo_query($sql,$id,$user_id,$language,$ip,$len,$cid,$pid);
     }
 
-    $sql="INSERT INTO `source_code_user`(`solution_id`,`source`)VALUES(?,?)";
-    pdo_query($sql,$insert_id,$source_user);
-    $sql="INSERT INTO `source_code`(`solution_id`,`source`)VALUES(?,?)";
-    pdo_query($sql,$insert_id,$source);
-    if($test_run){
-        $sql="INSERT INTO `custominput`(`solution_id`,`input_text`)VALUES(?,?)";
-        pdo_query($sql,$insert_id,$input_text);
+    $user_source_saved = $insert_id && pdo_query(
+        "INSERT INTO `source_code_user`(`solution_id`,`source`) VALUES (?,?)", $insert_id, $source_user
+    ) !== false;
+    $source_saved = $user_source_saved && pdo_query(
+        "INSERT INTO `source_code`(`solution_id`,`source`) VALUES (?,?)", $insert_id, $source
+    ) !== false;
+    $custom_input_saved = $test_run && $source_saved && pdo_query(
+        "INSERT INTO `custominput`(`solution_id`,`input_text`) VALUES (?,?)", $insert_id, $input_text
+    ) !== false;
+
+    $problem_row = $source_saved && !$test_run ? pdo_query("SELECT spj FROM `problem` WHERE problem_id=?", $id) : [];
+    $spj = $problem_row[0]['spj'] ?? null;
+    $remote_judge = $spj !== null && $spj != '0' && $spj != '1';
+    $ready = $source_saved && ($test_run ? $custom_input_saved : $spj !== null) && pdo_query(
+        "UPDATE `solution` SET `result`=? WHERE `solution_id`=? AND `result`=14", $remote_judge ? 20 : 0, $insert_id
+    ) === 1;
+    if (!$ready) {
+        // The judge cannot pick result=14. Remove only rows staged by this request.
+        if ($custom_input_saved) pdo_query("DELETE FROM `custominput` WHERE `solution_id`=?", $insert_id);
+        if ($source_saved) pdo_query("DELETE FROM `source_code` WHERE `solution_id`=?", $insert_id);
+        if ($user_source_saved) pdo_query("DELETE FROM `source_code_user` WHERE `solution_id`=?", $insert_id);
+        if ($insert_id) pdo_query("DELETE FROM `solution` WHERE `solution_id`=? AND `result`=14", $insert_id);
+
+        http_response_code(503);
+        $view_errors = '保存提交失败，请保留代码并稍后重试。';
+        if (isset($_GET['ajax'])) {
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo $view_errors;
+        } else {
+            require("template/".$OJ_TEMPLATE."/error.php");
+        }
+        exit(0);
     }
 
-    $sql = "SELECT spj FROM `problem` WHERE problem_id=?";
-    $res = pdo_query($sql, $id);
-    if ($res[0]['spj'] != '0' && $res[0]['spj'] != '1') {  // 发送到10.0.38.113微服务的提交接口上
+    if ($remote_judge) {  // 发送到微服务的提交接口上
 
 //        if ($res[0]['spj'] == '4') {  // cf不准提交重复代码
 //            $sql = "SELECT COUNT(*) as num, solution_id FROM `source_code` WHERE `source`=?";
@@ -251,8 +274,6 @@ if((~$OJ_LANGMASK)&(1<<$language)){
 //            }
 //        }
 
-        $sql="update solution set result=20 where solution_id=?";
-        pdo_query($sql,$insert_id);
         $post_data = array(
             'sid' => $insert_id,
             'tid' => $id,
@@ -262,8 +283,6 @@ if((~$OJ_LANGMASK)&(1<<$language)){
         $url = "http://".$micServiceIP."/mail/SubmitOtherOj/";
         $res = send_post($url, $post_data);
     } else {
-        $sql="update solution set result=0 where solution_id=?";
-        pdo_query($sql,$insert_id);
         //using redis task queue
         if ($OJ_REDIS) {
             $redis = new Redis();

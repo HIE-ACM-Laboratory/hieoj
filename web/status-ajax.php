@@ -67,12 +67,17 @@ if (count($result)>0) {
 			$contest_id = $row['contest_id'];
 
 			if ($contest_id>0) {
-				$result = pdo_query("select title from contest where contest_id=?",$contest_id);
-				$contest_title = $result[0][0];
-
-				if (stripos($contest_title,$OJ_NOIP_KEYWORD)!==false) {
-					echo "$OJ_NOIP_KEYWORD";
-					exit(0);
+				$exam_keyword = $OJ_NOIP_KEYWORD ?? '';
+				if ($exam_keyword === '') {
+					// Keep contest polling scoped to the submitter and privileged viewers.
+					if (!$is_admin && !$is_src && $row['user_id'] !== $my_user) exit(0);
+				} else {
+					$result = pdo_query("select title from contest where contest_id=?",$contest_id);
+					$contest_title = $result[0][0] ?? '';
+					if (stripos($contest_title, $exam_keyword) !== false) {
+						echo $exam_keyword;
+						exit(0);
+					}
 				}
 			}
 

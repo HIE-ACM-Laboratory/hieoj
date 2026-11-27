@@ -39,7 +39,7 @@ if ($prob_exist){?>
 				if($cid!=0) {
 					$query.="&cid=$cid";
 					$PAL=pdo_query("select num from contest_problem where contest_id=? and problem_id=?",$cid,$pid)[0][0];
-					 echo " >> <a href=\"discuss.php".$query."\">Problem ".$PID[$PAL]."</a>";
+					 echo " >> <a href=\"discuss.php".$query."\">Problem ".oj_contest_problem_label($PAL)."</a>";
 				}else{
 					 echo " >> <a href=\"discuss.php".$query."\">Problem ".$pid."</a>";
 				}
@@ -117,7 +117,7 @@ foreach ( $result as $row){
         if ($row['pid']!=0) {
 		if($row['cid']){	
 			echo "<a href=\"discuss.php?pid={$row['pid']}"."&cid={$row['cid']}\">";
-			echo "{$PID[$row['num']]}</a>";
+			echo oj_contest_problem_label($row['num'])."</a>";
 		}else{
 			echo "<a href=\"discuss.php?pid={$row['pid']}\">";
 			echo "{$row['pid']}</a>";

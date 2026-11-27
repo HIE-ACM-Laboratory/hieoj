@@ -199,7 +199,7 @@ $rank=1;
 echo "<center><h3>Contest RankList -- $title</h3></center>";
 echo "<table border=1><tr><td>Rank<td>User<td>Nick<td>Solved<td>Mark";
 for ($i=0;$i<$pid_cnt;$i++)
-	echo "<td>$PID[$i]";
+	echo "<td>".oj_contest_problem_label($i);
 echo "</tr>";
 getMark($U,$mark_start,$mark_end,$mark_sigma);
 
