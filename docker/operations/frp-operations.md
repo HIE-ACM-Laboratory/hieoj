@@ -6,6 +6,7 @@
 | 文件 | 部署位置 | 模式 |
 |---|---|---|
 | `frp-public-probe.sh` | 公网主机 `/usr/local/sbin/hnieoj-frp-public-probe` | 0755 |
+| `frp-maintenance.html` | 生成到下方说明的 Nginx 片段 | — |
 | `frp-healthcheck.sh` | 应用服务器 `/usr/local/sbin/hnieoj-frp-healthcheck` | 0755 |
 | `frp-healthcheck.service` | 应用服务器 `/etc/systemd/system/frp-healthcheck.service` | 0644 |
 | `frp-healthcheck.timer` | 应用服务器 `/etc/systemd/system/frp-healthcheck.timer` | 0644 |
@@ -45,6 +46,20 @@ TLS 证书默认校验（不使用 `-k`）、仅 IPv4、忽略代理、连接 5s
 两个域名都过输出 `FRP_HEALTH_OK`，任一不过输出 `FRP_HEALTH_FAILED`，
 两种情况都退出 0；其他任何输出/非零退出都被应用服务器视为「未知」。
 探针只读、无需 sudo。
+
+## 网站维护页
+
+公网 `frps` 同时转发多个业务。维护页仅在 `hnieacm.com` 和 `www.hnieacm.com` 的
+Nginx HTTPS 站点生效。响应的状态、长度和上游 `Server` 头先用于筛选，最后匹配 FRP 0.69.1
+的完整默认 404 正文。匹配后显示 `frp-maintenance.html`，并为该故障响应设置 `no-store`。
+HTTP 状态保留为 404，供原健康探针判断。OJ 自身的 404 继续显示原页面。
+
+在公网主机把 `render-frp-maintenance-nginx.py` 和 HTML 放在同一目录后运行
+`python3 render-frp-maintenance-nginx.py <暂存目录>`。生成器用本机 `127.0.0.1:8080`
+的未注册域名核对 FRP 正文指纹。随后将生成的 `hnieoj-frp-maintenance-map.conf` 安装到
+`/etc/nginx/conf.d/`，将 `hnieoj-frp-maintenance.conf` 安装到 `/etc/nginx/snippets/`，后者仅
+在 OJ HTTPS 站点转发到 FRP 的 `location /` 中引用。先用 `nginx -t` 校验，再平滑重载
+Nginx。验收包含未注册路由、正常 OJ 首页和 OJ 自身的 404。升级 FRP 后应重新校验原始错误页摘要。
 
 ## 公网故障/恢复邮件通知（`frp-notify`）
 
