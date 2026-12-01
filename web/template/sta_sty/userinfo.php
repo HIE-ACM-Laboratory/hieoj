@@ -100,11 +100,11 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                             <tbody style="font-size: 14px; font-weight: normal">
 
                             <tr>
-                                <th>距离上次登陆:</th>
+                                <th>距离上次登录:</th>
                                 <th><?php echo format_date($last_time) ?></th>
                             </tr>
                             <tr>
-                                <th>累计登陆天数:</th>
+                                <th>累计登录天数:</th>
                                 <th><?php echo $days ?></th>
                             </tr>
                             </tbody>
