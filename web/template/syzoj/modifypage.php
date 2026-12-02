@@ -71,7 +71,7 @@
                                 <option value=3>3=2+显示对比,关闭验证码</option>
                                 <option value=4>4=3+开启内邮,代码自动分享</option>
                                 <option value=5>5=4+开启测试运行</option>
-                                <option value=6>6=5+保持登陆状态</option>
+                                <option value=6>6=5+保持登录状态</option>
                                 <option value=7>7=6+开启讨论版</option>
                                 <option value=8>8=7+可以下载测试数据</option>
                                 <option value=9>9=8+允许访客提交</option>

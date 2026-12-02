@@ -63,7 +63,7 @@ $str = '<div>
                                                             </h1>
 
                                                             <p id="cTMail-userName" style="font-size:14px;color:#333; line-height:24px; margin:0;">
-                                                                你注册的账号已通过审核，可以正常登陆使用，恭喜你开启一段 coding 之旅 !!!
+                                                                你注册的账号已通过审核，可以正常登录使用，恭喜你开启一段 coding 之旅 !!!
                                                             </p>
 
                                                             <p class="cTMail-content" style="line-height: 24px; margin: 6px 0px 0px; overflow-wrap: break-word; word-break: break-all;">
