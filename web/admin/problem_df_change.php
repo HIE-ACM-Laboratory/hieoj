@@ -7,41 +7,42 @@ if(!(isset($_SESSION[$OJ_NAME.'_'.'administrator']))){
 }
 
 if($_SERVER['REQUEST_METHOD']=="POST"){
-  //require_once("../include/check_post_key.php");
+  // 批量操作：problem_list.php 勾选题目后提交 pid[]
+  $pid_list = array();
+  if(isset($_POST['pid']) && is_array($_POST['pid'])){
+    foreach($_POST['pid'] as $i){
+      $i = intval($i);
+      if($i>0) $pid_list[] = $i;
+    }
+  }
+  sort($pid_list);
+  $plist = implode(',', $pid_list);
+
+  if(isset($_POST['enable']) && $plist!=""){
+    $sql = "UPDATE `problem` SET defunct='N' WHERE `problem_id` IN ($plist)";
+    pdo_query($sql);
+  }else if(isset($_POST['disable']) && $plist!=""){
+    $sql = "UPDATE `problem` SET defunct='Y' WHERE `problem_id` IN ($plist)";
+    pdo_query($sql);
+  }
 }else{
   require_once("../include/check_get_key.php");
-}
-?>
 
-<?php
-$plist = "";
-sort($_POST['pid']);
-foreach($_POST['pid'] as $i){
-  if($plist)
-    $plist.=','.intval($i);
-  else
-    $plist = $i;
-}
-//echo "===".$plist;
+  // 单项切换：problem_list.php 中 Available / Reserved 状态链接
+  $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
+  if($id>0){
+    $sql = "SELECT `defunct` FROM `problem` WHERE `problem_id`=?";
+    $result = pdo_query($sql,$id);
 
-if(isset($_POST['enable'])&&$plist){
-  $sql = "UPDATE `problem` SET defunct='N' WHERE `problem_id` IN ($plist)";           
-  pdo_query($sql);
-}else if(isset($_POST['disable'])&&$plist){
-  $sql = "UPDATE `problem` SET defunct='Y' WHERE `problem_id` IN ($plist)";           
-  pdo_query($sql);
-}else{
-  $id = intval($_GET['id']);
-  $sql = "SELECT `defunct` FROM `problem` WHERE `problem_id`=?";
-  $result = pdo_query($sql,$id);
+    if(is_array($result) && count($result)>0){
+      $row = $result[0];
+      $defunct = $row['defunct'];
 
-  $row = $result[0];
-  $defunct = $row[0];
-  echo $defunct;
-
-  if($defunct=='Y') $sql = "UPDATE `problem` SET `defunct`='N' WHERE `problem_id`=?";
-  else $sql = "UPDATE `problem` SET `defunct`='Y' WHERE `problem_id`=?";
-  pdo_query($sql,$id) ;
+      if($defunct=='Y') $sql = "UPDATE `problem` SET `defunct`='N' WHERE `problem_id`=?";
+      else $sql = "UPDATE `problem` SET `defunct`='Y' WHERE `problem_id`=?";
+      pdo_query($sql,$id);
+    }
+  }
 }
 ?>
 
