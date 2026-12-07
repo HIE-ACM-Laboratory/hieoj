@@ -144,13 +144,14 @@ include_once("kindeditor.php") ;
                     }
                     else if(isset($_POST['problem2contest'])){
                         $plist = "";
-                        //echo $_POST['pid'];
-                        sort($_POST['pid']);
-                        foreach($_POST['pid'] as $i){
-                            if($plist)
-                                $plist.=','.intval($i);
-                            else
-                                $plist=$i;
+                        if(isset($_POST['pid']) && is_array($_POST['pid'])){
+                            $pids = array();
+                            foreach($_POST['pid'] as $i){
+                                $i = intval($i);
+                                if($i>0) $pids[] = $i;
+                            }
+                            sort($pids);
+                            $plist = implode(',', $pids);
                         }
                     }else if(isset($_GET['spid'])){
                         require_once("../include/check_get_key.php");

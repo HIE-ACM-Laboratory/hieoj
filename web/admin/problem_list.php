@@ -87,9 +87,9 @@ if(isset($OJ_LANG)){
                 */
                 ?>
 
+                <form method=post action=contest_add.php>
                 <center class="table-responsive">
                     <table width=100% border=1 style="text-align:center;">
-                        <form method=post action=contest_add.php>
                             <tr>
                                 <td width=60px>ID <input type=checkbox style='vertical-align:2px;' onchange='$("input[type=checkbox]").prop("checked", this.checked)'></td>
                                 <td>TITLE</td>
@@ -112,16 +112,18 @@ if(isset($OJ_LANG)){
                                 echo "<td>".$row['in_date']."</td>";
                                 if(isset($_SESSION[$OJ_NAME.'_'.'administrator'])||isset($_SESSION[$OJ_NAME.'_'.'problem_editor'])){
                                     if(isset($_SESSION[$OJ_NAME.'_'.'administrator'])){
-                                        echo "<td><a href=problem_df_change.php?id=".$row['problem_id']."&getkey=".$_SESSION[$OJ_NAME.'_'.'getkey'].">".($row['defunct']=="N"?"<span titlc='click to reserve it' class=green>Available</span>":"<span class=red title='click to be available'>Reserved</span>")."</a><td>";
+                                        echo "<td><a href=problem_df_change.php?id=".$row['problem_id']."&getkey=".$_SESSION[$OJ_NAME.'_'.'getkey'].">".($row['defunct']=="N"?"<span title='click to reserve it' class=green>Available</span>":"<span class=red title='click to be available'>Reserved</span>")."</a></td>";
+                                        echo "<td>";
                                         if($OJ_SAE||function_exists("system")){
                                             ?>
                                             <a href=# onclick='javascript:if(confirm("Delete?")) location.href="problem_del.php?id=<?php echo $row['problem_id']?>&getkey=<?php echo $_SESSION[$OJ_NAME.'_'.'getkey']?>"'>Delete</a>
                                             <?php
                                         }
+                                        echo "</td>";
                                     }
                                     if(isset($_SESSION[$OJ_NAME.'_'.'administrator'])||isset($_SESSION[$OJ_NAME.'_'."p".$row['problem_id']])){
-                                        echo "<td><a href=problem_edit.php?id=".$row['problem_id']."&getkey=".$_SESSION[$OJ_NAME.'_'.'getkey'].">Edit</a>";
-                                        echo "<td><a href='javascript:phpfm(".$row['problem_id'].");'>TestData</a>";
+                                        echo "<td><a href=problem_edit.php?id=".$row['problem_id']."&getkey=".$_SESSION[$OJ_NAME.'_'.'getkey'].">Edit</a></td>";
+                                        echo "<td><a href='javascript:phpfm(".$row['problem_id'].");'>TestData</a></td>";
                                     }
                                 }
                                 echo "</tr>";
@@ -130,14 +132,14 @@ if(isset($OJ_LANG)){
                             <tr>
                                 <td colspan=2 style="height:40px;">Checked to</td>
                                 <td colspan=6>
-                                    <input type=submit name='problem2contest' value='New Contest'>
-                                    <input type=submit name='enable' value='Available' onclick='$("form").attr("action","problem_df_change.php")'>
-                                    <input type=submit name='disable' value='Reserved' onclick='$("form").attr("action","problem_df_change.php")'>
+                                    <input type=submit name='problem2contest' value='New Contest' formaction='contest_add.php'>
+                                    <input type=submit name='enable' value='Available' formaction='problem_df_change.php'>
+                                    <input type=submit name='disable' value='Reserved' formaction='problem_df_change.php'>
                                 </td>
                             </tr>
-                        </form>
                     </table>
                 </center>
+                </form>
 
                 <script src='../template/bs3/jquery.min.js' ></script>
 
