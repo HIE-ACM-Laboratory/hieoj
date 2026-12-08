@@ -92,6 +92,8 @@ if ($OJ_WHITE_BLACK) { ?>
         <a class="item <?php if (in_array($url, array('adventure.php','hunt.php'), true)) echo 'active'; ?>" href="<?php echo $path_fix; ?>adventure.php"<?php if (in_array($url, array('adventure.php','hunt.php'), true)) echo ' aria-current="page"'; ?> style="padding: 0 0.82vw;"><i class="compass icon" aria-hidden="true"></i>今日冒险</a>
 	<a class="item <?php if ($url=="knowledge_graph.php") echo "active";?>"
 	   href="<?php echo $path_fix?>knowledge_graph.php"  style="padding: 0 0.82vw 0 0.82vw;"><i class="share alternate icon"></i><?php echo "知识地图"?> </a>
+	<a class="item <?php if (strpos($_SERVER['REQUEST_URI'] ?? '', '/viz/') !== false) echo 'active';?>"
+	   href="<?php echo $path_fix?>viz/"  style="padding: 0 0.82vw 0 0.82vw;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/></svg><?php echo "算法动画"?></a>
 
 <!-- <a class="item <?php if ($url=="acmerlist.php") echo "active";?>" -->
            <!-- href="<?php echo $path_fix?>acmerlist.php"  style="padding: 0 0.82vw 0 0.82vw;"><i class="signal icon"></i> <?php echo "测试"?></a> -->

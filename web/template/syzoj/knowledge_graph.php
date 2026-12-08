@@ -1,6 +1,6 @@
 <?php $OJ_LOAD_LEGACY_JS=false; $show_title="知识地图 - $OJ_NAME"; ?>
 <?php include("template/$OJ_TEMPLATE/header.php"); ?>
-<link rel="stylesheet" href="template/syzoj/css/knowledge-graph.css?v=20260913.5">
+<link rel="stylesheet" href="template/syzoj/css/knowledge-graph.css?v=20261208b">
 
 <div class="kg-page">
 <?php if (!$knowledge_graph_ready) { ?>
@@ -58,7 +58,7 @@
   <script>
   window.KG_DATA = <?php echo json_encode($knowledge_graph_data, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
   </script>
-  <script src="template/syzoj/js/knowledge-graph.js?v=20260913.6"></script>
+  <script src="template/syzoj/js/knowledge-graph.js?v=20261208b"></script>
 <?php } ?>
 </div>
 

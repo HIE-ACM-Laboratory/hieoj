@@ -5,3 +5,24 @@
 @media(max-width:1050px){.kg-intro{grid-template-columns:1fr}.kg-workspace{grid-template-columns:1fr}.kg-panel{border-left:0;border-top:1px solid var(--kg-line);max-height:none}.kg-legend{margin-left:0}.kg-map{min-height:520px}}
 @media(max-width:680px){html,body{max-width:100%;overflow-x:clip}.ui.borderless.menu{overflow:hidden}.ui.borderless.menu>.ui.container{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;justify-content:flex-start}.kg-page{padding-top:16px}.kg-shell{width:min(100% - 20px,1480px)}.kg-next{grid-template-columns:1fr}.kg-primary{width:100%}.kg-domain{min-width:138px}.kg-toolbar{align-items:stretch}.kg-search{max-width:none;flex-basis:100%}.kg-legend{width:100%;overflow-x:auto}.kg-workspace{min-height:0}.kg-map{min-height:0}.kg-map svg{min-width:760px;min-height:540px}.kg-edge-guide{position:sticky;width:max-content;top:10px;left:10px;margin-bottom:-43px}.kg-edge-guide small{display:none}.kg-map.list-mode .kg-list{grid-template-columns:1fr}.kg-map:not(.list-mode){overflow-x:auto}.kg-panel-empty{padding:24px 8px}.kg-scoreline{gap:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* 知识点详情里的「看动画」入口（由 knowledge_graph.inc.php 注入 viz 字段） */
+.kg-viz {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: #245dd8;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.kg-viz:hover { background: #1d4db8; color: #fff; }
+.kg-viz::before { content: "▶"; font-size: 10px; }
+
+/* 一个知识点可挂多个动画 */
+.kg-vizs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.kg-vizs .kg-viz { margin: 0; }
