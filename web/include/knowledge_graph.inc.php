@@ -138,6 +138,12 @@ function kg_load_graph($userId = null) {
         $domains[$row['domain']]['node_count']++;
     }
 
+    // 给每个知识点附上可视化规格（可能多个），前端据此显示「看动画」入口
+    require_once(__DIR__ . '/viz.inc.php');
+    foreach ($nodes as $slug => $node) {
+        $nodes[$slug]['viz'] = viz_slug_specs($slug);
+    }
+
     $tagToNodes = array();
     $catalogTags = array();
     foreach ($mappingRows as $row) {

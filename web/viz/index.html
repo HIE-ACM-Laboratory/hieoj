@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>算法可视化实验室 · HnieOJ</title>
+<link rel="stylesheet" href="viz.css?v=20261208">
+<script>
+  /* 直接访问 /viz 时补上结尾斜杠，否则相对路径会解析到站点根目录 */
+  if (location.protocol !== 'file:' && /\/viz$/.test(location.pathname)) {
+    location.replace(location.pathname + '/' + location.search);
+  }
+</script>
+</head>
+<body>
+<div class="viz-app">
+
+  <header class="viz-head">
+    <a class="viz-back" href="../index.php">← 返回 OJ</a>
+    <div class="viz-title">
+      <h1>算法可视化实验室</h1>
+      <p>单步观察数据结构与算法的执行过程，支持回退与重播</p>
+    </div>
+    <span class="viz-tag">原型 · 纯静态</span>
+  </header>
+
+  <div class="viz-body">
+
+    <aside class="viz-panel viz-side">
+      <h2>知识点</h2>
+      <div class="viz-mods" id="modList"></div>
+      <div class="viz-field" id="paramBox"></div>
+      <div class="viz-meta" id="metaBox"></div>
+    </aside>
+
+    <main class="viz-panel viz-stage">
+      <div class="viz-canvas" id="canvas"></div>
+      <div class="viz-aux" id="auxBox"></div>
+      <div class="viz-controls">
+        <button type="button" class="viz-btn" id="btnReset" title="回到第一步">⏮ 重置</button>
+        <button type="button" class="viz-btn" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button type="button" class="viz-btn viz-btn-main" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button type="button" class="viz-btn" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <label class="viz-speed">
+          <span>速度</span>
+          <input type="range" id="speed" min="1" max="5" step="1" value="3" aria-label="播放速度">
+        </label>
+        <span class="viz-count" id="countBox">0 / 0</span>
+      </div>
+      <div class="viz-progress"><i id="progressBar"></i></div>
+    </main>
+
+    <aside class="viz-panel viz-code">
+      <h2>伪代码</h2>
+      <ol class="viz-lines" id="codeList"></ol>
+      <div class="viz-note" id="noteBox" aria-live="polite"></div>
+    </aside>
+
+  </div>
+</div>
+<script src="algos.js?v=20261208"></script>
+<script src="viz-modules.js?v=20261208"></script>
+<script src="viz-modules2.js?v=20261208"></script>
+<script src="app.js?v=20261208"></script>
+</body>
+</html>

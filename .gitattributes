@@ -1,0 +1,10 @@
+# 换行符策略
+#
+# Linux 容器里直接执行的脚本必须是 LF：Windows 检出时如果被 core.autocrlf
+# 转成 CRLF，shebang 会变成 "#!/bin/sh\r"，容器里报
+# "exec /entrypoint.sh: no such file or directory"。
+# 这里显式固定，不依赖每个人的 git 配置。
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
