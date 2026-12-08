@@ -22,13 +22,16 @@
     opt = opt || {};
     var max = opt.max || 12;
     var hi = opt.hi || 99;
+    var min = opt.min === undefined ? 1 : opt.min;
     var unique = opt.unique === true;
     var seen = {};
     var out = [];
-    String(text == null ? '' : text).split(/[^0-9]+/).forEach(function (tok) {
-      if (!tok || out.length >= max) return;
+    // 保留符号；是否允许 0/负数由各模块通过 opt.min 决定。
+    var tokens = String(text == null ? '' : text).match(/-?\d+/g) || [];
+    tokens.forEach(function (tok) {
+      if (out.length >= max) return;
       var v = parseInt(tok, 10);
-      if (!isFinite(v) || v < 1 || v > hi) return;
+      if (!isFinite(v) || v < min || v > hi) return;
       if (unique && seen[v]) return;
       seen[v] = true;
       out.push(v);
@@ -39,6 +42,7 @@
   function randomNumbers(n, opt) {
     opt = opt || {};
     var hi = opt.hi || 99;
+    n = Math.max(0, Math.min(parseInt(n, 10) || 0, hi));
     var out = [];
     var seen = {};
     while (out.length < n) {

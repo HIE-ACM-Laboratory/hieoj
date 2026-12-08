@@ -18,7 +18,7 @@
   function C(text, cls, mark) { return { text: String(text), cls: cls || '', mark: mark || '' }; }
   function R(label, items, arrows) { return { label: label, items: items, arrows: !!arrows }; }
   function F(rows, note, line, aux) { return { kind: 'cells', rows: rows, note: note, line: line, aux: aux || '' }; }
-  function clampInt(v, min, max, d) { var n = parseInt(v, 10); return isFinite(n) ? Math.max(min, Math.min(max, n)) : d; }
+  function clampInt(v, min, max, d) { var n = parseInt(v, 10); if (!isFinite(n)) n = d; if (!isFinite(n)) n = min; return Math.max(min, Math.min(max, n)); }
 
   /* ---------- 1. 树的遍历 ---------- */
 
@@ -80,14 +80,21 @@
     }
 
     if (algo === 'level') {
-      var queue = [{ id: nodes[0].id }];
+      var root = null;
+      nodes.forEach(function (n) { if (n.parent === null && root === null) root = n; });
+      if (root === null) root = nodes[0];
+      var queue = [root];
       while (queue.length) {
         var item = queue.shift();
         snap('出队并访问 ' + item.id, 2, item.id);
         mark(item.id);
         snap('把 ' + item.id + ' 输出到序列', 2, item.id);
-        nodes.forEach(function (n) {
-          if (n.parent === item.id) { queue.push(n); snap('子结点 ' + n.id + ' 入队', 3, item.id); }
+        // 层序必须按左孩子、右孩子入队，不能依赖插入顺序。
+        var kids = nodes.filter(function (n) { return n.parent === item.id; })
+          .sort(function (a, b) { return a.id - b.id; });
+        kids.forEach(function (n) {
+          queue.push(n);
+          snap('子结点 ' + n.id + ' 入队', 3, item.id);
         });
       }
     } else {
@@ -204,7 +211,7 @@
 
   function monotonicQueueFrames(p) {
     p = p || {};
-    var values = A.parseNumbers(p.values || '1 3 -1 -3 5 3 6 7', { max: 12 });
+    var values = A.parseNumbers(p.values || '1 3 -1 -3 5 3 6 7', { max: 12, min: -99 });
     if (values.length < 4) values = [1, 3, -1, -3, 5, 3, 6, 7];
     var k = clampInt(p.k, 2, values.length, 3);
 
@@ -224,7 +231,7 @@
           return C(v, inWin ? 'is-compare' : '', idx === i ? 'i' : '');
         })),
         R('队列（下标）', dq.map(function (idx) { return C(idx + ':' + values[idx], '', ''); }))
-      ], note, line, '窗口 [" + start + ", " + end + "]'));
+      ], note, line, '窗口 [' + start + ', ' + end + ']'));
     }
 
     snap('窗口大小 k = ' + k + '，求每个窗口的最大值', 0, -1, 0, k - 1);
@@ -530,6 +537,7 @@
     ];
     var nodes = [];   // {id, parent}
     var frames = [];
+    var rootId = null;
 
     function height(id) {
       if (id === null || id === undefined) return 0;
@@ -573,66 +581,111 @@
       nodes.forEach(function (n) { if (n.id === id) n.parent = parent; });
     }
 
+    function trackRoot(oldRoot, newRoot) {
+      if (rootId === oldRoot) rootId = newRoot;
+    }
+
     function rotateRight(y) {
       var x = kidsOf(y).left;
+      if (x === null) return y;
       var t2 = kidsOf(x).right;
       var py = findParent(y);
       setParent(x, py);
       setParent(y, x);
       if (t2 !== null) setParent(t2, y);
+      trackRoot(y, x);
       return x;
     }
 
     function rotateLeft(x) {
       var y = kidsOf(x).right;
+      if (y === null) return x;
       var t2 = kidsOf(y).left;
       var px = findParent(x);
       setParent(y, px);
       setParent(x, y);
       if (t2 !== null) setParent(t2, x);
+      trackRoot(x, y);
       return y;
+    }
+
+    /**
+     * 递归插入并就地平衡。返回值是这一层子树的新根。
+     * 旋转后父指针会被改写，调用方必须把返回根重新挂到当前结点下。
+     */
+    function insert(id, key) {
+      if (id === null || id === undefined) {
+        nodes.push({ id: key, parent: null });
+        return key;
+      }
+      if (key === id) return id;
+
+      var k = kidsOf(id);
+      var childRoot;
+      if (key < id) {
+        childRoot = insert(k.left, key);
+        setParent(childRoot, id);
+      } else {
+        childRoot = insert(k.right, key);
+        setParent(childRoot, id);
+      }
+
+      var kk = kidsOf(id);
+      var bf = height(kk.left) - height(kk.right);
+
+      if (bf > 1) {
+        var lk = kidsOf(kk.left);
+        if (height(lk.left) < height(lk.right)) {
+          snap('结点 ' + id + ' 的 bf = ' + bf + '，左子树右重（LR）→ 先左旋 ' + kk.left, 2, id);
+          rotateLeft(kk.left);
+          snap('左旋完成，准备右旋 ' + id, 2, id);
+        }
+        snap('结点 ' + id + ' 的 bf = ' + bf + '，左左失衡（LL）→ 右旋', 2, id);
+        return rotateRight(id);
+      }
+
+      if (bf < -1) {
+        var rk = kidsOf(kk.right);
+        if (height(rk.right) < height(rk.left)) {
+          snap('结点 ' + id + ' 的 bf = ' + bf + '，右子树左重（RL）→ 先右旋 ' + kk.right, 2, id);
+          rotateRight(kk.right);
+          snap('右旋完成，准备左旋 ' + id, 2, id);
+        }
+        snap('结点 ' + id + ' 的 bf = ' + bf + '，右右失衡（RR）→ 左旋', 2, id);
+        return rotateLeft(id);
+      }
+
+      return id;
     }
 
     snap('空树，依次插入 ' + values.join('、'), 0, null);
 
     values.forEach(function (v) {
-      if (!nodes.length) { nodes.push({ id: v, parent: null }); snap(v + ' 成为根结点', 0, v); return; }
-      var cur = nodes[0].id;
-      for (;;) {
-        var k = kidsOf(cur);
-        if (v === cur) return;
-        if (v < cur) {
-          if (k.left === null) { nodes.push({ id: v, parent: cur }); break; }
-          cur = k.left;
-        } else {
-          if (k.right === null) { nodes.push({ id: v, parent: cur }); break; }
-          cur = k.right;
-        }
+      if (rootId === null) {
+        nodes.push({ id: v, parent: null });
+        rootId = v;
+        snap(v + ' 成为根结点', 0, v);
+        return;
       }
-      snap('插入 ' + v + '，沿路径更新高度与平衡因子', 0, v);
 
-      // 从插入点向上找第一个失衡点
-      var path = [];
-      var walker = v;
-      while (walker !== null && walker !== undefined) { path.push(walker); walker = findParent(walker); }
-      path.forEach(function (nodeId) {
-        var kk = kidsOf(nodeId);
-        var bf = height(kk.left) - height(kk.right);
-        if (Math.abs(bf) <= 1) return;
-        var k2 = kidsOf(nodeId);
-        if (bf > 1 && v < k2.left) {
-          snap('结点 ' + nodeId + ' 的 bf = ' + bf + '，左左失衡 → 右旋', 2, nodeId);
-          rotateRight(nodeId);
-          snap('右旋完成', 2, v);
-        } else if (bf < -1 && v > k2.right) {
-          snap('结点 ' + nodeId + ' 的 bf = ' + bf + '，右右失衡 → 左旋', 2, nodeId);
-          rotateLeft(nodeId);
-          snap('左旋完成', 2, v);
-        }
-      });
+      var exists = false;
+      nodes.forEach(function (n) { if (n.id === v) exists = true; });
+      if (exists) {
+        snap(v + ' 已存在，跳过', 0, v);
+        return;
+      }
+
+      snap('插入 ' + v + '，沿路径更新高度与平衡因子', 0, v);
+      rootId = insert(rootId, v);
+      snap('插入 ' + v + ' 完成', 0, v);
     });
 
-    snap('插入完毕，树保持平衡', 1, null);
+    var balanced = true;
+    nodes.forEach(function (n) {
+      var k = kidsOf(n.id);
+      if (Math.abs(height(k.left) - height(k.right)) > 1) balanced = false;
+    });
+    snap(balanced ? '插入完毕，树保持平衡' : '插入完毕，仍有结点不平衡（本组输入未收敛）', 1, null);
 
     return {
       kind: 'tree',
@@ -666,23 +719,32 @@
     ];
     var frames = [];
     var sorted = pts.slice().sort(function (a, b) { return a.x - b.x || a.y - b.y; });
+    var labelById = {};
+    pts.forEach(function (q) { labelById[q.id] = q.label; });
 
     function cross(o, a, b) {
       return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
     }
 
     function snap(note, line, hull, active) {
+      var vertexCount = 0;
+      if (hull.length) {
+        vertexCount = hull.length - (hull.length > 1 && hull[0] === hull[hull.length - 1] ? 1 : 0);
+      }
       frames.push({
         kind: 'plane',
         points: pts.map(function (q) { return { x: q.x, y: q.y, label: q.label, cls: active === q.id ? 'is-current' : (hull.indexOf(q.id) !== -1 ? 'is-hull' : '') }; }),
         lines: (function () {
           var out = [];
-          for (var i = 0; i + 1 < hull.length; i++) out.push([hull[i], hull[i + 1]]);
+          for (var i = 0; i + 1 < hull.length; i++) {
+            var a = labelById[hull[i]], b = labelById[hull[i + 1]];
+            if (a !== undefined && b !== undefined) out.push([a, b]);
+          }
           return out;
         })(),
         note: note,
         line: line,
-        aux: '凸包顶点 ' + hull.length + ' 个'
+        aux: '凸包顶点 ' + vertexCount + ' 个'
       });
     }
 
@@ -709,7 +771,7 @@
     });
 
     var hull = lower.slice(0, -1).concat(upper.slice(0, -1)).map(function (i) { return sorted[i].id; });
-    hull.push(hull[0]);
+    if (hull.length) hull.push(hull[0]);
     snap('下凸壳与上凸壳拼接，得到完整凸包', 2, hull, null);
 
     return {

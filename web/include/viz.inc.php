@@ -205,6 +205,15 @@ function viz_tag_index()
     static $index = null;
     if ($index !== null) return $index;
 
+    $cache_key = 'viz_tag_index_' . (isset($GLOBALS['OJ_NAME']) ? $GLOBALS['OJ_NAME'] : 'default');
+    if (function_exists('cache_get')) {
+        $cached = cache_get($cache_key);
+        if (is_array($cached)) {
+            $index = $cached;
+            return $index;
+        }
+    }
+
     $index = array();
     if (!function_exists('kg_category_key')) {
         require_once(__DIR__ . '/knowledge_graph.inc.php');
@@ -248,6 +257,9 @@ function viz_tag_index()
         }
     }
 
+    if (function_exists('cache_set') && count($index)) {
+        cache_set($cache_key, $index, 300);
+    }
     return $index;
 }
 
@@ -263,7 +275,11 @@ function viz_sample_numbers($text, $limit = 12)
     // 常见格式有两种：「5 9 1 7 3」和第一行给个数、第二行才是数据，所以看前两行。
     foreach (array_slice($lines, 0, 2) as $line) {
         $numbers = array();
-        $parts = preg_split('/[^0-9]+/', trim($line), -1, PREG_SPLIT_NO_EMPTY);
+        // 保留负号后再过滤，避免把 -5 拆成 5 带进排序动画。
+        $parts = array();
+        if (preg_match_all('/-?\d+/', trim($line), $matches)) {
+            $parts = $matches[0];
+        }
         foreach ($parts as $part) {
             $value = intval($part);
             if ($value < 1 || $value > 99) continue;
@@ -303,12 +319,13 @@ function viz_slug_specs($slug, $problem = null)
                 $query['back'] = intval($problem['problem_id']);
             }
             $specs[] = array(
-                'kind'  => 'local',
-                'key'   => $key,
-                'title' => $module['title'],
-                'desc'  => $module['desc'],
-                'url'   => 'viz/?' . http_build_query($query),
-                'node'  => $slug,
+                'kind'     => 'local',
+                'key'      => $key,
+                'title'    => $module['title'],
+                'desc'     => $module['desc'],
+                'url'      => 'viz/?' . http_build_query($query),
+                'node'     => $slug,
+                'has_data' => isset($query['data']),
             );
         }
     }
@@ -317,12 +334,13 @@ function viz_slug_specs($slug, $problem = null)
     $paths = viz_visualgo_paths();
     if (isset($paths[$slug])) {
         $specs[] = array(
-            'kind'  => 'external',
-            'key'   => $slug,
-            'title' => $paths[$slug][1],
-            'desc'  => '在 VisuAlgo 中查看该知识点的交互动画（外部站点）',
-            'url'   => 'https://visualgo.net' . $paths[$slug][0],
-            'node'  => $slug,
+            'kind'     => 'external',
+            'key'      => $slug,
+            'title'    => $paths[$slug][1],
+            'desc'     => '在 VisuAlgo 中查看该知识点的交互动画（外部站点）',
+            'url'      => 'https://visualgo.net' . $paths[$slug][0],
+            'node'     => $slug,
+            'has_data' => false,
         );
     }
 

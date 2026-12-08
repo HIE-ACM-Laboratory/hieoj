@@ -32,7 +32,8 @@
 
   function clampInt(value, min, max, fallback) {
     var n = parseInt(value, 10);
-    if (!isFinite(n)) return fallback;
+    if (!isFinite(n)) n = fallback;
+    if (!isFinite(n)) n = min;
     return Math.max(min, Math.min(max, n));
   }
 
@@ -191,7 +192,10 @@
 
     var prev = 0;
     for (var i = 1; i < position && i < list.length; i++) {
-      snap('沿 next 走到第 ' + (i + 1) + ' 个结点 ' + list[i], 1, { prev: '前驱', i: '当前' });
+      var walkMarks = {};
+      walkMarks[prev] = '前驱';
+      walkMarks[i] = '当前';
+      snap('沿 next 走到第 ' + (i + 1) + ' 个结点 ' + list[i], 1, walkMarks);
       prev = i;
     }
 
@@ -256,7 +260,7 @@
           if (k < lo || k > hi) cls = cls || 'is-done';
           var mark = '';
           if (k === lo) mark = 'lo';
-          if (k === mid && mid !== lo) mark = mark ? mark + '/mid' : 'mid';
+          if (k === mid) mark = mark ? mark + '/mid' : 'mid';
           if (k === hi) mark = mark ? mark + '/hi' : 'hi';
           return C(v, cls, mark);
         }))
@@ -371,7 +375,7 @@
 
   function prefixSumFrames(p) {
     p = p || {};
-    var values = A.parseNumbers(p.values || '3 1 4 1 5 9', { max: 12 });
+    var values = A.parseNumbers(p.values || '3 1 4 1 5 9', { max: 12, min: -99 });
     if (values.length < 3) values = [3, 1, 4, 1, 5, 9];
     var n = values.length;
     var l = clampInt(p.l, 1, n, 2);
@@ -388,14 +392,14 @@
     function snap(note, line, markL, markR) {
       frames.push(F([
         R('原数组', values.map(function (v, k) {
-          var active = (markL !== undefined && markR !== undefined && k >= markL && k <= markR);
+          var active = (markL !== undefined && markR !== undefined && k >= markL - 1 && k <= markR - 1);
           return C(v, active ? 'is-compare' : '', '');
         })),
         R('前缀和', pre.map(function (v, k) {
           var mark = '';
-          if (k === markL) mark = 'l-1';
-          if (k === markR + 1) mark = 'r';
-          return C(v, (k === markL || k === markR + 1) ? 'is-compare' : '', mark);
+          if (k === markL - 1) mark = 'l-1';
+          if (k === markR) mark = 'r';
+          return C(v, (k === markL - 1 || k === markR) ? 'is-compare' : '', mark);
         }))
       ], note, line, 'pre 长度 ' + pre.length));
     }
@@ -426,7 +430,7 @@
 
   function monotonicStackFrames(p) {
     p = p || {};
-    var values = A.parseNumbers(p.values || '2 1 4 3 5', { max: 10 });
+    var values = A.parseNumbers(p.values || '2 1 4 3 5', { max: 10, min: -99 });
     if (values.length < 3) values = [2, 1, 4, 3, 5];
     var n = values.length;
 
@@ -439,20 +443,20 @@
     ];
     var frames = [];
     var stack = [];
-    var ans = values.map(function () { return 0; });
+    var ans = values.map(function () { return null; });
 
     function snap(note, line, current) {
       frames.push(F([
         R('数组', values.map(function (v, k) {
           var cls = '';
           if (k === current) cls = 'is-compare';
-          else if (ans[k]) cls = 'is-found';
+          else if (ans[k] !== null) cls = 'is-found';
           var mark = '';
           if (stack.indexOf(k) !== -1) mark = '在栈中';
           return C(v, cls, mark);
         })),
         R('栈（下标）', stack.map(function (k) { return C(k, '', ''); })),
-        R('答案', ans.map(function (v, k) { return C(v || '-', v ? 'is-found' : '', ''); }))
+        R('答案', ans.map(function (v) { return C(v === null ? '-' : v, v === null ? '' : 'is-found', ''); }))
       ], note, line, '栈深 ' + stack.length));
     }
 
@@ -538,7 +542,7 @@
 
   function heapFrames(p) {
     p = p || {};
-    var values = A.parseNumbers(p.values || '5 3 8 1 9 2', { max: 9 });
+    var values = A.parseNumbers(p.values || '5 3 8 1 9 2', { max: 9, min: -99 });
     if (values.length < 3) values = [5, 3, 8, 1, 9, 2];
 
     var lines = [
@@ -618,7 +622,8 @@
 
   function unionFindFrames(p) {
     p = p || {};
-    var raw = String(p.pairs || '1-2 3-4 2-3 5-6').match(/\d+\s*-\s*\d+/g) || [];
+    var rawText = String(p.pairs || '1-2 3-4 2-3 5-6').slice(0, 200);
+    var raw = rawText.match(/\d+\s*-\s*\d+/g) || [];
     var pairs = [];
     var maxNode = 6;
     raw.slice(0, 6).forEach(function (s) {

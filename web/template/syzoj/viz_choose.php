@@ -1,4 +1,11 @@
-<?php include("template/$OJ_TEMPLATE/header.php"); ?>
+<?php
+include("template/$OJ_TEMPLATE/header.php");
+$specs = (array)$specs;
+$viz_has_data = false;
+foreach ($specs as $viz_spec) {
+    if (!empty($viz_spec['has_data'])) { $viz_has_data = true; break; }
+}
+?>
 <style>
 .viz-pick { max-width: 860px; margin: 32px auto 60px; padding: 0 16px; }
 .viz-pick h1 { font-size: 26px; margin: 0 0 6px; }
@@ -28,16 +35,16 @@
   <p class="viz-pick-sub">知识点可能已被停用，或者链接不完整。</p>
   <a class="viz-pick-back" href="knowledge_graph.php">← 去知识地图看看</a>
 <?php } else { ?>
-  <div class="viz-pick-domain"><?php echo htmlspecialchars($node['domain'], ENT_QUOTES, 'UTF-8'); ?></div>
-  <h1><?php echo htmlspecialchars($node['name'], ENT_QUOTES, 'UTF-8'); ?></h1>
+  <div class="viz-pick-domain"><?php echo htmlspecialchars((string)$node['domain'], ENT_QUOTES, 'UTF-8'); ?></div>
+  <h1><?php echo htmlspecialchars((string)$node['name'], ENT_QUOTES, 'UTF-8'); ?></h1>
   <p class="viz-pick-sub">
-    <?php echo htmlspecialchars($node['description'], ENT_QUOTES, 'UTF-8'); ?>
+    <?php echo htmlspecialchars((string)$node['description'], ENT_QUOTES, 'UTF-8'); ?>
   </p>
 
   <?php if (!count($specs)) { ?>
     <div class="viz-pick-empty">这个知识点暂时还没有配套动画。</div>
   <?php } else { ?>
-    <?php if ($problem) { ?>
+    <?php if ($problem && $viz_has_data) { ?>
       <p class="viz-pick-sub">已带入第 <?php echo intval($problem['problem_id']); ?> 题的样例数据，动画里的初始状态就是这道题的输入。</p>
     <?php } ?>
     <ul class="viz-pick-list">

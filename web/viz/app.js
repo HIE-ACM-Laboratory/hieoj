@@ -819,7 +819,8 @@
     if (state.idx >= state.frames.length - 1) state.idx = 0;
     state.playing = true;
     el.btnPlay.textContent = '⏸ 暂停';
-    tick();
+    render();
+    state.timer = setTimeout(tick, delay());
   }
 
   function tick() {

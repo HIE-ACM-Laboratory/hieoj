@@ -1,4 +1,4 @@
-/* HnieOJ 鍙鍖栧疄楠屽 鈥斺€?鏍峰紡锛堟部鐢ㄧ珯鐐硅摑鐧介厤鑹诧級 */
+/* HnieOJ 可视化实验室 —— 样式（沿用站点蓝白配色） */
 
 :root {
   --primary: #245dd8;
@@ -35,7 +35,7 @@ body {
   gap: 12px;
 }
 
-/* ---------- 椤舵爮 ---------- */
+/* ---------- 顶栏 ---------- */
 
 .viz-head {
   display: flex;
@@ -68,7 +68,7 @@ body {
   padding: 3px 10px;
 }
 
-/* ---------- 涓讳綋涓夋爮 ---------- */
+/* ---------- 主体三栏 ---------- */
 
 .viz-body {
   flex: 1;
@@ -95,7 +95,7 @@ body {
   letter-spacing: .04em;
 }
 
-/* ---------- 宸︽爮 ---------- */
+/* ---------- 左栏 ---------- */
 
 .viz-mods { display: flex; flex-direction: column; gap: 6px; }
 
@@ -180,7 +180,7 @@ body {
 .viz-meta b { color: var(--text); font-weight: 600; }
 .viz-meta .viz-meta-row { margin-bottom: 8px; }
 
-/* ---------- 鑸炲彴 ---------- */
+/* ---------- 舞台 ---------- */
 
 .viz-stage { display: flex; flex-direction: column; gap: 10px; }
 
@@ -257,7 +257,7 @@ body {
 .viz-progress { height: 4px; border-radius: 999px; background: #e8edf5; overflow: hidden; }
 .viz-progress i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .12s linear; }
 
-/* ---------- 鎺掑簭鏌辩姸鍥?---------- */
+/* ---------- 排序柱状图 ---------- */
 
 .viz-bars {
   width: 100%;
@@ -297,7 +297,7 @@ body {
 .viz-bar.is-done.is-compare,
 .viz-bar.is-done.is-swap { background: var(--danger); }
 
-/* ---------- 浜屽弶鏍?/ 鍥?---------- */
+/* ---------- 二叉树 / 图 ---------- */
 
 .viz-node circle {
   fill: #fff;
@@ -342,7 +342,7 @@ body {
 .viz-gedge { stroke: #c3d0e2; stroke-width: 2; }
 .viz-gedge.is-tree { stroke: var(--primary); stroke-width: 3; }
 
-/* ---------- 鍙虫爮 ---------- */
+/* ---------- 右栏 ---------- */
 
 .viz-lines {
   margin: 0;
@@ -372,7 +372,7 @@ body {
   min-height: 44px;
 }
 
-/* ---------- 鍝嶅簲寮?---------- */
+/* ---------- 响应式 ---------- */
 
 @media (max-width: 1100px) {
   .viz-app { height: auto; padding: 12px; }
@@ -390,7 +390,7 @@ body {
   .viz-count { margin-left: auto; }
 }
 
-/* ---------- 閫氱敤鏍煎瓙瑙嗗浘锛堟爤 / 闃熷垪 / 閾捐〃 / 鍝堝笇 / 鍫?鈥︼級 ---------- */
+/* ---------- 通用格子视图（栈 / 队列 / 链表 / 哈希 / 堆 …） ---------- */
 
 .viz-canvas.is-cells {
   align-items: center;
