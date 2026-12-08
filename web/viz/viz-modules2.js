@@ -43,7 +43,7 @@
 
   function treeTraversalFrames(p, algo) {
     p = p || {};
-    var values = A.parseNumbers(p.values || '50 30 70 20 40 60 80', { max: 12, unique: true });
+    var values = A.parseNumbers(p.values || '50 30 70 20 40 60 80', { max: 12, unique: true, min: -99 });
     if (values.length < 3) values = [50, 30, 70, 20, 40, 60, 80];
     var nodes = buildBst(values);
     var lines = {
@@ -527,7 +527,7 @@
 
   function avlFrames(p) {
     p = p || {};
-    var values = A.parseNumbers(p.values || '30 20 10 40 50 25', { max: 8, unique: true });
+    var values = A.parseNumbers(p.values || '30 20 10 40 50 25', { max: 8, unique: true, min: -99 });
     if (values.length < 3) values = [30, 20, 10, 40, 50, 25];
 
     var lines = [
@@ -789,7 +789,7 @@
   var MODULES = [
     {
       key: 'tree-traversal', name: '树的遍历', desc: '前序 / 中序 / 后序 / 层序',
-      params: [{ key: 'values', label: '建树序列', value: '50 30 70 20 40 60 80' }],
+      params: [{ key: 'values', label: '建树序列（整数）', value: '50 30 70 20 40 60 80' }],
       algos: [
         { key: 'preorder', name: '前序遍历' }, { key: 'inorder', name: '中序遍历' },
         { key: 'postorder', name: '后序遍历' }, { key: 'level', name: '层序遍历' }
@@ -830,7 +830,7 @@
     },
     {
       key: 'avl', name: 'AVL 树', desc: '失衡与旋转',
-      params: [{ key: 'values', label: '插入序列', value: '30 20 10 40 50 25' }],
+      params: [{ key: 'values', label: '插入序列（整数）', value: '30 20 10 40 50 25' }],
       algos: [{ key: 'avl', name: '插入与旋转' }]
     },
     {

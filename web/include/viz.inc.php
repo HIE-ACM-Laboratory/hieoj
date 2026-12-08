@@ -258,7 +258,7 @@ function viz_tag_index()
     }
 
     if (function_exists('cache_set') && count($index)) {
-        cache_set($cache_key, $index, 300);
+        cache_set($cache_key, $index, 60);
     }
     return $index;
 }
@@ -280,12 +280,18 @@ function viz_sample_numbers($text, $limit = 12)
         if (preg_match_all('/-?\d+/', trim($line), $matches)) {
             $parts = $matches[0];
         }
+        $line_ok = true;
         foreach ($parts as $part) {
             $value = intval($part);
-            if ($value < 1 || $value > 99) continue;
+            if ($value < 1 || $value > 99) {
+                // 有负数/0/超大值时整行都不带入，避免只取一部分却宣称“初始状态就是输入”。
+                $line_ok = false;
+                continue;
+            }
             $numbers[] = $value;
             if (count($numbers) >= $limit) break;
         }
+        if (!$line_ok) continue;
         if (count($numbers) >= 2) return $numbers;
         if (count($numbers) > count($best)) $best = $numbers;
     }
@@ -377,7 +383,7 @@ function viz_problem_spec($problem)
                 $problemId = intval($problem['problem_id']);
                 $spec['url'] = 'viz.php?slug=' . urlencode($slug) . ($problemId > 0 ? '&pid=' . $problemId : '');
                 $spec['title'] = '可视化讲解';
-                $spec['desc'] = '这道题涉及的知识点有 ' . count($specs) . ' 个动画可选';
+                $spec['desc'] = '这道题涉及的知识点有 ' . count($specs) . ' 个动画/延伸阅读可选';
             }
             return $spec;
         }

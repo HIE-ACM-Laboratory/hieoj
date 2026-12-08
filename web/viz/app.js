@@ -135,7 +135,7 @@
         rebuild();
       }, true);
     } else if (state.module === 'bst') {
-      addDataField('插入序列（最多 12 个）', state.bstData, function (value) {
+      addDataField('插入序列（整数，最多 12 个）', state.bstData, function (value) {
         state.bstData = value;
         rebuild();
       }, true);
@@ -248,7 +248,7 @@
       if (state.sortData.trim() !== data.join(',')) state.sortData = data.join(',');
       result = A.sortFrames(state.algo, data);
     } else if (state.module === 'bst') {
-      var keys = A.parseNumbers(state.bstData, { max: 12, unique: true });
+      var keys = A.parseNumbers(state.bstData, { max: 12, unique: true, min: -99 });
       if (!keys.length) { keys = [50, 30, 70, 20, 40, 60, 80]; state.bstData = keys.join(','); }
       if (state.bstData.trim() !== keys.join(',')) state.bstData = keys.join(',');
       var target = state.target === '' ? null : parseInt(state.target, 10);
