@@ -268,6 +268,7 @@ function kg_public_problem_ids() {
 function kg_prerequisite_map($nodeIdToSlug) {
     $map = array();
     $rows = pdo_query("SELECT e.source_node_id,e.target_node_id FROM knowledge_edge e JOIN knowledge_node s ON s.id=e.source_node_id AND s.status=1 JOIN knowledge_node t ON t.id=e.target_node_id AND t.status=1 WHERE e.relation='prerequisite'");
+    if ($rows === false) return false;
     foreach ((array)$rows as $row) {
         $source = isset($nodeIdToSlug[intval($row['source_node_id'])]) ? $nodeIdToSlug[intval($row['source_node_id'])] : null;
         $target = isset($nodeIdToSlug[intval($row['target_node_id'])]) ? $nodeIdToSlug[intval($row['target_node_id'])] : null;
@@ -412,15 +413,25 @@ function kg_profile_verdict($domains) {
     }
     $weak = null;
     $strong = null;
-    foreach ($sampled as $domain) {
-        if ($weak === null || $domain['mastery'] < $weak['mastery']
-            || ($domain['mastery'] === $weak['mastery'] && $domain['problem_count'] > $weak['problem_count'])) {
-            $weak = $domain;
+    // 只有一个领域有足够样本时没有比较对象；mastery 全部并列时 weak/strong
+    // 也会选中同一个领域，同样没有比较意义，这两种情况都不下强弱结论。
+    if (count($sampled) >= 2) {
+        foreach ($sampled as $domain) {
+            if ($weak === null || $domain['mastery'] < $weak['mastery']
+                || ($domain['mastery'] === $weak['mastery'] && $domain['problem_count'] > $weak['problem_count'])) {
+                $weak = $domain;
+            }
+            if ($strong === null || $domain['mastery'] > $strong['mastery']
+                || ($domain['mastery'] === $strong['mastery'] && $domain['problem_count'] > $strong['problem_count'])) {
+                $strong = $domain;
+            }
         }
-        if ($strong === null || $domain['mastery'] > $strong['mastery']
-            || ($domain['mastery'] === $strong['mastery'] && $domain['problem_count'] > $strong['problem_count'])) {
-            $strong = $domain;
+        if ($weak !== null && $strong !== null && $weak['name'] === $strong['name']) {
+            $weak = null;
+            $strong = null;
         }
+        // 最低分也达到 60% 时，没有需要补的弱项，不要把已掌握领域标成「最该练」。
+        if ($weak !== null && $weak['mastery'] >= 60) $weak = null;
     }
     return array(
         'weak' => $weak,
@@ -532,7 +543,7 @@ function kg_rank_problems($candidates, $limit = 3, $maxNew = 2, $maxRetry = 1) {
     return $picked;
 }
 
-function kg_student_profile($userId) {
+function kg_student_profile($userId, $withRecommendations = true) {
     $empty = array(
         'domains' => array(), 'verdict' => kg_profile_verdict(array()), 'recommendations' => array(),
         'recommend_domain' => null, 'recommend_domain_row' => null, 'gated' => true,
@@ -561,33 +572,41 @@ function kg_student_profile($userId) {
     $domains = kg_domain_summary($nodes, $nodeProgress, $index['domainCounts']);
     $verdict = kg_profile_verdict($domains);
 
-    $domainSlugs = array();
-    foreach ($nodes as $slug => $node) $domainSlugs[$node['domain']][] = $slug;
-
-    $publicIds = kg_public_problem_ids();
-    $prereq = kg_prerequisite_map($nodeIdToSlug);
-
     $recommendations = array();
     $recommendDomain = null;
+    $recommendRow = null;
     $gated = true;
-    $order = kg_recommend_domain_order($domains);
-    // 先按前置门槛；整站都被门槛挡住时去掉门槛兜底，宁可推一道「建议先补前置」的题也不留空白。
-    foreach (array(true, false) as $useGate) {
-        foreach ($order as $domainName) {
-            $candidates = kg_domain_candidates($domainName, $domainSlugs, $nodes, $nodeProgress, $probIndex['nodeProblems'], $userResults, $publicIds, $prereq, $nodeMastery, $useGate);
-            $picked = kg_rank_problems($candidates, 3);
-            if (count($picked)) {
-                $recommendations = $picked;
-                $recommendDomain = $domainName;
-                $gated = $useGate;
-                break 2;
+
+    // 推荐只给本人看；非本人跳过公开题和前置关系查询，避免主页为他人多跑两条全量 SQL。
+    if ($withRecommendations) {
+        $domainSlugs = array();
+        foreach ($nodes as $slug => $node) $domainSlugs[$node['domain']][] = $slug;
+
+        $publicIds = kg_public_problem_ids();
+        $prereq = kg_prerequisite_map($nodeIdToSlug);
+        $prereqUnavailable = ($prereq === false);
+        if ($prereqUnavailable) $prereq = array();
+
+        $order = kg_recommend_domain_order($domains);
+        // 前置关系读取失败时不假装「前置都已通过」：跳过门槛轮，直接走不带门槛的兜底。
+        $gateOptions = $prereqUnavailable ? array(false) : array(true, false);
+        // 先按前置门槛；整站都被门槛挡住时去掉门槛兜底，宁可推一道「建议先补前置」的题也不留空白。
+        foreach ($gateOptions as $useGate) {
+            foreach ($order as $domainName) {
+                $candidates = kg_domain_candidates($domainName, $domainSlugs, $nodes, $nodeProgress, $probIndex['nodeProblems'], $userResults, $publicIds, $prereq, $nodeMastery, $useGate);
+                $picked = kg_rank_problems($candidates, 3);
+                if (count($picked)) {
+                    $recommendations = $picked;
+                    $recommendDomain = $domainName;
+                    $gated = $useGate;
+                    break 2;
+                }
             }
         }
-    }
 
-    $recommendRow = null;
-    foreach ($domains as $domain) {
-        if ($recommendDomain !== null && $domain['name'] === $recommendDomain) { $recommendRow = $domain; break; }
+        foreach ($domains as $domain) {
+            if ($recommendDomain !== null && $domain['name'] === $recommendDomain) { $recommendRow = $domain; break; }
+        }
     }
 
     return array(

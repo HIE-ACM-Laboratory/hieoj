@@ -93,10 +93,13 @@ foreach($result as $row){
 /////////////////////////Template
 // 知识点画像与推荐：与知识地图共用同一套掌握度口径，避免两页显示不同的数字。
 $kg_profile = null;
-if (kg_schema_ready()) $kg_profile = kg_student_profile($user);
 $kg_is_owner = isset($_SESSION[$OJ_NAME.'_user_id']) && $_SESSION[$OJ_NAME.'_user_id'] === $user;
-// 弱点反馈只给本人和管理员看；其他人看主页时只展示聚合的领域掌握度。
-$kg_can_recommend = $kg_is_owner || isset($_SESSION[$OJ_NAME.'_administrator']);
+$kg_is_admin = isset($_SESSION[$OJ_NAME.'_administrator']);
+// 推荐只给本人；其他人看主页时只展示聚合的领域掌握度。
+$kg_can_recommend = $kg_is_owner;
+// 完整题目列表只给本人或管理员；其他访客只看数量，避免泄露隐藏题/比赛题标题。
+$kg_can_view_problems = $kg_is_owner || $kg_is_admin;
+if (kg_schema_ready()) $kg_profile = kg_student_profile($user, $kg_can_recommend);
 
 // 按用户要求恢复原始 User Info 页面外观（sta_sty 模板）
 require("template/sta_sty/userinfo.php");

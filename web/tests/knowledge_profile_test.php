@@ -7,6 +7,7 @@
  */
 
 $GLOBALS['kg_current_user'] = 'alice';
+$GLOBALS['kg_query_log'] = array();
 
 function kg_nodes() {
     return array(
@@ -49,6 +50,13 @@ function kg_results($user) {
             array('problem_id' => 102, 'attempts' => 1, 'accepted' => 0, 'last_activity' => '2026-12-03 10:00:00'),
         );
     }
+    if ($user === 'carol') {
+        return array(
+            array('problem_id' => 100, 'attempts' => 1, 'accepted' => 1, 'last_activity' => '2026-12-04 10:00:00'),
+            array('problem_id' => 101, 'attempts' => 1, 'accepted' => 0, 'last_activity' => '2026-12-04 11:00:00'),
+            array('problem_id' => 105, 'attempts' => 1, 'accepted' => 0, 'last_activity' => '2026-12-04 12:00:00'),
+        );
+    }
     return array();
 }
 
@@ -71,13 +79,17 @@ function kg_public_ids($user) {
 
 function pdo_query($sql, ...$args) {
     $flat = trim(preg_replace('/\s+/', ' ', $sql));
+    $GLOBALS['kg_query_log'][] = $flat;
     $user = isset($args[0]) ? $args[0] : null;
     $GLOBALS['kg_current_user'] = $user;
     if (strpos($flat, 'information_schema.tables') !== false) return array(array(4));
     if (strpos($flat, 'FROM knowledge_node WHERE status=1') !== false) return kg_nodes();
     if (strpos($flat, 'FROM knowledge_node_category m') !== false) return kg_mappings();
     if (strpos($flat, 'FROM knowledge_node_tag_alias a') !== false) return kg_aliases();
-    if (strpos($flat, "relation='prerequisite'") !== false) return kg_prereq_rows();
+    if (strpos($flat, "relation='prerequisite'") !== false) {
+        if (!empty($GLOBALS['kg_prereq_fail'])) return false;
+        return kg_prereq_rows();
+    }
     if (strpos($flat, 'FROM knowledge_edge e') !== false) {
         $rows = array();
         foreach (kg_prereq_rows() as $row) $rows[] = $row + array('relation' => 'prerequisite');
@@ -195,6 +207,51 @@ $ordered = kg_sort_domains(array(
     array('name' => '字符串算法'), array('name' => '编程基础'), array('name' => '动态规划'),
 ));
 check(array_map(function ($d) { return $d['name']; }, $ordered), array('编程基础', '动态规划', '字符串算法'), '领域按站点约定排序');
+
+// ---------- 单领域 / 并列掌握度：不下强弱结论 ----------
+$carol = kg_student_profile('carol');
+check($carol['verdict']['sampled_count'], 1, '单领域有足够样本');
+check($carol['verdict']['weak'], null, '单领域主页不显示弱项');
+check($carol['verdict']['strong'], null, '单领域主页不显示强项');
+
+$oneDomainVerdict = kg_profile_verdict(array(
+    array('name' => 'A', 'attempted' => 6, 'mastery' => 100, 'problem_count' => 6),
+));
+check($oneDomainVerdict['weak'], null, '单领域 100% 不标成最该练');
+check($oneDomainVerdict['strong'], null, '单领域 100% 不标成最强项');
+$tieVerdict = kg_profile_verdict(array(
+    array('name' => 'A', 'attempted' => 5, 'mastery' => 80, 'problem_count' => 10),
+    array('name' => 'B', 'attempted' => 5, 'mastery' => 80, 'problem_count' => 20),
+));
+check($tieVerdict['weak'], null, '并列掌握度不判定弱项');
+check($tieVerdict['strong'], null, '并列掌握度不判定强项');
+$distinctVerdict = kg_profile_verdict(array(
+    array('name' => 'A', 'attempted' => 5, 'mastery' => 40, 'problem_count' => 10),
+    array('name' => 'B', 'attempted' => 5, 'mastery' => 90, 'problem_count' => 20),
+));
+check($distinctVerdict['weak']['name'], 'A', '低掌握度领域是弱项');
+check($distinctVerdict['strong']['name'], 'B', '高掌握度领域是强项');
+$masteredVerdict = kg_profile_verdict(array(
+    array('name' => 'A', 'attempted' => 5, 'mastery' => 70, 'problem_count' => 10),
+    array('name' => 'B', 'attempted' => 5, 'mastery' => 90, 'problem_count' => 20),
+));
+check($masteredVerdict['weak'], null, '最低分达到 60% 时不标成最该练');
+
+// ---------- 非本人不计算推荐，也不查公开题/前置关系 ----------
+$GLOBALS['kg_query_log'] = array();
+$aliceNoRec = kg_student_profile('alice', false);
+check($aliceNoRec['recommendations'], array(), '非本人没有推荐');
+check($aliceNoRec['recommend_domain'], null, '非本人没有推荐领域');
+$noRecSql = implode("\n", $GLOBALS['kg_query_log']);
+check_true(strpos($noRecSql, 'SELECT p.problem_id FROM problem p WHERE') === false, '非本人不查公开题');
+check_true(strpos($noRecSql, "relation='prerequisite'") === false, '非本人不查前置关系');
+
+// ---------- 前置 SQL 失败：走无门槛兜底，不假称已通过 ----------
+$GLOBALS['kg_prereq_fail'] = true;
+$fallback = kg_student_profile('alice');
+check($fallback['gated'], false, '前置关系读取失败时标记为未过门槛');
+check_true(count($fallback['recommendations']) > 0, '前置关系读取失败时仍有兜底推荐');
+$GLOBALS['kg_prereq_fail'] = false;
 
 if ($failures) {
     fwrite(STDERR, "\n$failures 项失败\n");

@@ -48,6 +48,13 @@
         .kgp-empty .big{display:block;font-size:14.5px;color:#25344a;font-weight:600;margin-bottom:4px}
         .kgp-empty .btn{border:1px solid #245dd8;color:#245dd8;background:#fff;border-radius:6px;
             padding:6px 14px;font-size:13px;text-decoration:none;display:inline-block;margin-top:10px}
+        .kgp-count{font-size:13px;color:#596a82;line-height:1.8;margin:4px 0}
+        .kgp-count b{color:#25344a;font-size:15px;font-variant-numeric:tabular-nums}
+        .kgp-bars{display:grid;gap:8px;margin-top:10px}
+        .kgp-bar{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:12px;color:#596a82}
+        .kgp-bar-track{height:6px;background:#eef2f8;border-radius:999px;overflow:hidden}
+        .kgp-bar-track i{display:block;height:100%;background:#245dd8;border-radius:inherit}
+        .kgp-bar-score{text-align:right;font-variant-numeric:tabular-nums;color:#25344a}
         /* ---- 题目小框：尝试过 / 已通过 / 为你推荐 三个板块共用同一形态 ---- */
         .prob-list{display:flex;flex-wrap:wrap;gap:6px}
         .prob-chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;
@@ -157,6 +164,10 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                 <?php
                 // ---- 知识点画像：与知识地图共用掌握度口径 ----
                 $kg_verdict = $kg_profile ? $kg_profile['verdict'] : null;
+                $kg_map_link = 'knowledge_graph.php';
+                if ($kg_verdict && $kg_verdict['weak']) {
+                    $kg_map_link .= '?domain=' . urlencode($kg_verdict['weak']['name']);
+                }
                 $kg_radar = array();
                 if ($kg_profile) {
                     foreach ($kg_profile['domains'] as $kg_domain) {
@@ -180,18 +191,18 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                 <?php if ($kg_profile && count($kg_profile['domains'])) { ?>
                 <div class="layui-card" style="margin-top: 16px;">
                     <div class="layui-card-header kgp-head">
-                        <span>知识点画像 <span class="kgp-badge" title="掌握度达到 60% 的知识领域个数">已掌握 <?php echo intval($kg_verdict['mastered_count']); ?> / <?php echo intval($kg_verdict['domain_count']); ?> 领域</span></span>
-                        <a href="<?php echo htmlentities($kg_map_link, ENT_QUOTES, 'UTF-8'); ?>">知识地图 →</a>
+                        <span>知识点画像 <span class="kgp-badge" title="至少做过 3 道关联题、且掌握度达到 60% 的知识领域个数">已掌握 <?php echo intval($kg_verdict['mastered_count']); ?> / <?php echo intval($kg_verdict['domain_count']); ?> 领域</span></span>
+                        <?php if ($kg_is_owner) { ?><a href="<?php echo htmlentities($kg_map_link, ENT_QUOTES, 'UTF-8'); ?>">知识地图 →</a><?php } ?>
                     </div>
                     <div class="layui-card-body">
                         <?php if (!count($kg_radar)) { ?>
                             <div class="kgp-empty">
                                 <span class="big">还没有判题记录</span>
-                                去题库提交 3 道题，这里就会长出一张能力图，标出你的强项和短板。
+                                去题库做几道题，这里就会长出一张能力图；同一领域积累到 3 道题后才会给出强弱结论。
                                 <br><a class="btn" href="problemset.php">去题库练一练</a>
                             </div>
                         <?php } else { ?>
-                            <?php if ($kg_verdict && $kg_verdict['weak']) { ?>
+                            <?php if ($kg_verdict && $kg_verdict['weak'] && $kg_verdict['strong']) { ?>
                             <p class="kgp-verdict">
                                 <span class="k"><?php echo $kg_is_owner ? '最该练' : '最薄弱'; ?></span>
                                 <b class="kgp-weak"><?php echo htmlentities($kg_verdict['weak']['name'], ENT_QUOTES, 'UTF-8'); ?> <?php echo intval($kg_verdict['weak']['mastery']); ?>%</b>
@@ -200,16 +211,38 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                 <b class="kgp-strong"><?php echo htmlentities($kg_verdict['strong']['name'], ENT_QUOTES, 'UTF-8'); ?> <?php echo intval($kg_verdict['strong']['mastery']); ?>%</b>
                                 <span class="k">· 已做 <?php echo intval($kg_verdict['strong']['attempted']); ?>/<?php echo intval($kg_verdict['strong']['problem_count']); ?> 题</span>
                             </p>
+                            <?php } else if ($kg_verdict && $kg_verdict['sampled_count'] >= 2) { ?>
+                            <p class="kgp-verdict"><span class="k"><?php echo $kg_verdict['mastered_count'] === $kg_verdict['sampled_count'] ? '已判定的领域都达到了 60%，暂无明显短板。' : '各领域掌握度接近，暂无明显短板。'; ?></span></p>
+                            <?php } else if ($kg_verdict && $kg_verdict['sampled_count'] === 1) { ?>
+                            <p class="kgp-verdict"><span class="k">目前只有一个领域有足够样本，暂不做强弱对比。</span></p>
                             <?php } else { ?>
                             <p class="kgp-verdict"><span class="k">每个练过的领域都还不到 3 道题，再做一些就能看出强弱。</span></p>
                             <?php } ?>
+                            <?php if (count($kg_radar) >= 3) { ?>
                             <div class="kgp-chart" id="kgp-radar"></div>
                             <div class="kgp-legend">
                                 <span><i class="dot-fill"></i>掌握度</span>
                                 <span><i class="dot-ref"></i>60% 参考线</span>
                                 <span><i class="dot-none"></i>未画入 = 该领域还没开始</span>
                             </div>
-                            <p class="kgp-note">掌握度 = 已通过 ÷ 全部关联题，与知识地图同一口径；<?php echo count($kg_untouched) ? htmlentities(implode('、', $kg_untouched), ENT_QUOTES, 'UTF-8').'还没开始，' : ''; ?>未计入图形。</p>
+                            <?php } else { ?>
+                            <div class="kgp-bars">
+                                <?php foreach ($kg_radar as $kg_bar) { ?>
+                                <div class="kgp-bar">
+                                    <span><?php echo htmlentities($kg_bar['short'], ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <span class="kgp-bar-track"><i style="width: <?php echo intval($kg_bar['score']); ?>%"></i></span>
+                                    <span class="kgp-bar-score"><?php echo intval($kg_bar['score']); ?>%</span>
+                                </div>
+                                <?php } ?>
+                            </div>
+                            <div class="kgp-legend">
+                                <span><i class="dot-fill"></i>掌握度</span>
+                                <span>达到 60% 视为基本掌握</span>
+                            </div>
+                            <p class="kgp-note">练过的领域不足 3 个，先用列表展示；达到 3 个后自动切换为雷达图。</p>
+                            <?php } ?>
+                            <p class="kgp-note">掌握度 = 各知识点按基础/进阶/困难 40/40/20 加权后取平均，与知识地图同一口径；<?php echo count($kg_untouched) ? htmlentities(implode('、', $kg_untouched), ENT_QUOTES, 'UTF-8').'还没开始，' : ''; ?>未计入图形。</p>
+                            <?php if (count($kg_radar) >= 3) { ?>
                             <script>
                             (function () {
                                 if (!window.echarts) return;
@@ -264,6 +297,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                 window.addEventListener('resize', function () { chart.resize(); });
                             })();
                             </script>
+                            <?php } ?>
                         <?php } ?>
                     </div>
                 </div>
@@ -454,6 +488,8 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                             $user, $user);
                         if (!$kg_attempted) { ?>
                             <div class="kgp-muted">暂时没有未完成的题目，快去尝试新的题目吧!</div>
+                        <?php } else if (!$kg_can_view_problems) { ?>
+                            <div class="kgp-count">共 <b><?php echo count($kg_attempted); ?></b> 道未完成的题</div>
                         <?php } else { ?>
                             <div class="prob-list">
                                 <?php foreach ($kg_attempted as $kg_row) {
@@ -525,18 +561,21 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                 </div>
                 <?php } ?>
                 <div class="layui-card" style="margin-top: 16px;">
-                    <div class="layui-card-header">已通过的题目<a href="export_ac_code.php">
+                    <div class="layui-card-header">已通过的题目<?php if ($kg_is_owner) { ?><a href="export_ac_code.php">
                             <button style="float:right; margin: 6px;"
                                     class="layui-btn layui-btn-primary layui-border-blue layui-btn-sm"><i
                                         class="layui-icon layui-icon-export"></i>下载所有AC代码
                             </button>
-                        </a></div>
+                        </a><?php } ?></div>
                     <div class="layui-card-body">
                         <?php
                         $kg_solved = pdo_query(
                             "SELECT s.problem_id,p.title,COUNT(1) AS times FROM solution s LEFT JOIN problem p ON p.problem_id=s.problem_id WHERE s.user_id=? AND s.problem_id>0 AND s.result=4 GROUP BY s.problem_id,p.title ORDER BY s.problem_id ASC",
                             $user);
-                        if ($kg_solved) { ?>
+                        if ($kg_solved) {
+                            if (!$kg_can_view_problems) { ?>
+                            <div class="kgp-count">共 <b><?php echo count($kg_solved); ?></b> 道已通过的题</div>
+                            <?php } else { ?>
                             <div class="prob-list">
                                 <?php foreach ($kg_solved as $kg_row) {
                                     $kg_pid = intval($kg_row['problem_id']);
@@ -551,6 +590,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                     </span>
                                 <?php } ?>
                             </div>
+                            <?php } ?>
                         <?php } ?>
                     </div>
                 </div>
