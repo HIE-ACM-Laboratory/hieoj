@@ -235,6 +235,7 @@ docker compose up -d --no-deps --build --wait web
 
 ```bash
 docker compose exec -T web php /home/judge/src/web/tests/knowledge_graph_test.php
+docker compose exec -T web php /home/judge/src/web/tests/knowledge_profile_test.php
 docker compose exec -T web php /home/judge/src/web/tests/news_filter_test.php
 docker compose exec -T web php /home/judge/src/web/tests/registration_approval_test.php
 docker compose exec -T -u www-data web php /home/judge/src/web/tests/adventure_test.php

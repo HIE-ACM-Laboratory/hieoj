@@ -1,6 +1,7 @@
 <?php $show_title="用户主页 - $OJ_NAME"; include("template/$OJ_TEMPLATE/header.php"); ?>
 <link rel="stylesheet" href="./template/sta_sty/layui/css/layui.css">
 <script src="./template/sta_sty/layui/layui.js"></script>
+<script src="./template/sta_sty/js/echarts.min.js"></script>
     <style>
         #main1 {
             height: 30vw;
@@ -25,6 +26,48 @@
                 height: 40vw;
             }
         }
+        /* ---- 知识点画像 ---- */
+        .kgp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+        .kgp-head a{color:#245dd8;text-decoration:none;font-size:12px;white-space:nowrap}
+        .kgp-badge{display:inline-block;background:#eef3ff;color:#245dd8;border:1px solid #d5e1fb;
+            border-radius:999px;padding:2px 8px;font-size:11.5px;font-weight:600;line-height:1.5;vertical-align:1px}
+        .kgp-verdict{font-size:12.5px;line-height:1.85;margin:8px 0 0;color:#25344a}
+        .kgp-verdict .k{color:#596a82}
+        .kgp-weak{color:#b4392c;font-weight:600}
+        .kgp-strong{color:#1f7a4d;font-weight:600}
+        .kgp-chart{height:290px;margin-top:0}
+        .kgp-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:#596a82;margin-top:0}
+        .kgp-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+        .kgp-legend .dot-fill{background:#245dd8}
+        .kgp-legend .dot-ref{background:none;border-top:2px dashed #b9c5d6;border-radius:0;height:0;width:14px;vertical-align:4px}
+        .kgp-legend .dot-none{background:#c2cbd8}
+        .kgp-note{font-size:11.5px;color:#7b8a9e;line-height:1.7;margin:7px 0 0}
+        .kgp-muted{color:#7b8a9e;font-size:13px;line-height:1.8;margin:4px 0}
+        .kgp-empty{border:1px dashed #cfd9e6;border-radius:8px;background:#fbfcfe;padding:22px 16px;
+            text-align:center;color:#596a82;font-size:13px;line-height:1.8}
+        .kgp-empty .big{display:block;font-size:14.5px;color:#25344a;font-weight:600;margin-bottom:4px}
+        .kgp-empty .btn{border:1px solid #245dd8;color:#245dd8;background:#fff;border-radius:6px;
+            padding:6px 14px;font-size:13px;text-decoration:none;display:inline-block;margin-top:10px}
+        /* ---- 题目小框：尝试过 / 已通过 / 为你推荐 三个板块共用同一形态 ---- */
+        .prob-list{display:flex;flex-wrap:wrap;gap:6px}
+        .prob-chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;
+            border:1px solid #e6ebf3;border-radius:4px;padding:3px 9px;font-size:12.5px;line-height:1.55;
+            color:#25344a;text-decoration:none;background:#fff}
+        a.prob-chip:hover{border-color:#c3d3f0;background:#fafcff}
+        .prob-link{display:inline-flex;align-items:center;gap:7px;min-width:0;color:inherit;text-decoration:none}
+        .prob-link:hover .prob-name{color:#245dd8}
+        .prob-id{color:#245dd8;font-weight:600;font-variant-numeric:tabular-nums;flex:none}
+        .prob-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
+        .prob-count{color:#9aa8ba;font-size:11.5px;text-decoration:none;flex:none}
+        .prob-count:hover{color:#245dd8}
+        .prob-tag{font-size:10.5px;line-height:1.5;padding:1px 6px;border-radius:3px;white-space:nowrap;flex:none}
+        .prob-tag-new{background:#eef3ff;color:#245dd8;border:1px solid #d5e1fb}
+        .prob-tag-retry{background:#fff6e8;color:#a86a12;border:1px solid #f2dcb8}
+        .rec-why{font-size:12.5px;color:#596a82;background:#f7f9fc;border:1px solid #e6ebf3;
+            border-radius:6px;padding:8px 10px;margin:0 0 10px;line-height:1.65}
+        .rec-why b{color:#25344a}
+        .rec-foot{font-size:11.5px;color:#7b8a9e;margin-top:10px;padding-top:8px;border-top:1px dashed #e6ebf3}
+        .rec-foot a{color:#245dd8;text-decoration:none}
     </style>
 <div class="oj-page-heading"><h1>用户主页</h1>
 <?php if (isset($_SESSION[$OJ_NAME.'_user_id']) && $_SESSION[$OJ_NAME.'_user_id'] === $user) { ?>
@@ -112,6 +155,120 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                     </div>
                 </div>
                 <?php
+                // ---- 知识点画像：与知识地图共用掌握度口径 ----
+                $kg_verdict = $kg_profile ? $kg_profile['verdict'] : null;
+                $kg_radar = array();
+                if ($kg_profile) {
+                    foreach ($kg_profile['domains'] as $kg_domain) {
+                        if ($kg_domain['attempted'] === 0) continue; // 未开始的领域不画进多边形，避免顶点落在圆心
+                        $kg_radar[] = array(
+                            'name' => $kg_domain['name'], 'short' => $kg_domain['short'],
+                            'score' => intval($kg_domain['mastery']),
+                            'attempted' => intval($kg_domain['attempted']),
+                            'total' => intval($kg_domain['problem_count']),
+                        );
+                    }
+                }
+                $kg_weak_name = ($kg_verdict && $kg_verdict['weak']) ? $kg_verdict['weak']['name'] : '';
+                $kg_untouched = array();
+                if ($kg_profile) {
+                    foreach ($kg_profile['domains'] as $kg_domain) {
+                        if ($kg_domain['attempted'] === 0) $kg_untouched[] = $kg_domain['name'];
+                    }
+                }
+                ?>
+                <?php if ($kg_profile && count($kg_profile['domains'])) { ?>
+                <div class="layui-card" style="margin-top: 16px;">
+                    <div class="layui-card-header kgp-head">
+                        <span>知识点画像 <span class="kgp-badge" title="掌握度达到 60% 的知识领域个数">已掌握 <?php echo intval($kg_verdict['mastered_count']); ?> / <?php echo intval($kg_verdict['domain_count']); ?> 领域</span></span>
+                        <a href="<?php echo htmlentities($kg_map_link, ENT_QUOTES, 'UTF-8'); ?>">知识地图 →</a>
+                    </div>
+                    <div class="layui-card-body">
+                        <?php if (!count($kg_radar)) { ?>
+                            <div class="kgp-empty">
+                                <span class="big">还没有判题记录</span>
+                                去题库提交 3 道题，这里就会长出一张能力图，标出你的强项和短板。
+                                <br><a class="btn" href="problemset.php">去题库练一练</a>
+                            </div>
+                        <?php } else { ?>
+                            <?php if ($kg_verdict && $kg_verdict['weak']) { ?>
+                            <p class="kgp-verdict">
+                                <span class="k"><?php echo $kg_is_owner ? '最该练' : '最薄弱'; ?></span>
+                                <b class="kgp-weak"><?php echo htmlentities($kg_verdict['weak']['name'], ENT_QUOTES, 'UTF-8'); ?> <?php echo intval($kg_verdict['weak']['mastery']); ?>%</b>
+                                <span class="k">· 只做了 <?php echo intval($kg_verdict['weak']['attempted']); ?>/<?php echo intval($kg_verdict['weak']['problem_count']); ?> 题</span><br>
+                                <span class="k"><?php echo $kg_is_owner ? '最强项' : '最强'; ?></span>
+                                <b class="kgp-strong"><?php echo htmlentities($kg_verdict['strong']['name'], ENT_QUOTES, 'UTF-8'); ?> <?php echo intval($kg_verdict['strong']['mastery']); ?>%</b>
+                                <span class="k">· 已做 <?php echo intval($kg_verdict['strong']['attempted']); ?>/<?php echo intval($kg_verdict['strong']['problem_count']); ?> 题</span>
+                            </p>
+                            <?php } else { ?>
+                            <p class="kgp-verdict"><span class="k">每个练过的领域都还不到 3 道题，再做一些就能看出强弱。</span></p>
+                            <?php } ?>
+                            <div class="kgp-chart" id="kgp-radar"></div>
+                            <div class="kgp-legend">
+                                <span><i class="dot-fill"></i>掌握度</span>
+                                <span><i class="dot-ref"></i>60% 参考线</span>
+                                <span><i class="dot-none"></i>未画入 = 该领域还没开始</span>
+                            </div>
+                            <p class="kgp-note">掌握度 = 已通过 ÷ 全部关联题，与知识地图同一口径；<?php echo count($kg_untouched) ? htmlentities(implode('、', $kg_untouched), ENT_QUOTES, 'UTF-8').'还没开始，' : ''; ?>未计入图形。</p>
+                            <script>
+                            (function () {
+                                if (!window.echarts) return;
+                                var data = <?php echo json_encode(array('domains' => $kg_radar, 'weak' => $kg_weak_name), JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
+                                var domains = data.domains || [];
+                                var el = document.getElementById('kgp-radar');
+                                if (!el || !domains.length) return;
+                                var chart = echarts.init(el);
+                                chart.setOption({
+                                    animationDuration: 700,
+                                    tooltip: {
+                                        trigger: 'item',
+                                        backgroundColor: 'rgba(37,52,74,.94)',
+                                        borderWidth: 0,
+                                        textStyle: {color: '#fff', fontSize: 12},
+                                        formatter: function (p) {
+                                            if (p.seriesName !== '掌握度') return '';
+                                            return domains.map(function (d) {
+                                                return d.name + '：' + d.score + '%（已做 ' + d.attempted + '/' + d.total + '）';
+                                            }).join('<br>');
+                                        }
+                                    },
+                                    radar: {
+                                        center: ['50%', '50%'],
+                                        radius: '64%',
+                                        indicator: domains.map(function (d) {
+                                            return {name: d.short, max: 100, color: d.name === data.weak ? '#b4392c' : '#596a82'};
+                                        }),
+                                        axisName: {color: '#596a82', fontSize: 11},
+                                        splitNumber: 4,
+                                        axisLine: {lineStyle: {color: '#e6ebf3'}},
+                                        splitLine: {lineStyle: {color: '#eaeff6'}},
+                                        splitArea: {areaStyle: {color: ['#ffffff', '#fbfcfe']}}
+                                    },
+                                    series: [
+                                        {
+                                            name: '掌握度', type: 'radar', symbol: 'circle', symbolSize: 5,
+                                            lineStyle: {width: 2, color: '#245dd8'},
+                                            itemStyle: {color: '#245dd8', borderColor: '#fff', borderWidth: 1},
+                                            areaStyle: {color: 'rgba(36,93,216,.14)'},
+                                            data: [{value: domains.map(function (d) { return d.score; }), name: '掌握度'}]
+                                        },
+                                        {
+                                            name: '60% 参考线', type: 'radar', symbol: 'none', silent: true,
+                                            lineStyle: {width: 1, type: 'dashed', color: '#b9c5d6'},
+                                            itemStyle: {color: '#b9c5d6'},
+                                            areaStyle: {color: 'transparent'},
+                                            data: [{value: domains.map(function () { return 60; }), name: '60% 参考线'}]
+                                        }
+                                    ]
+                                });
+                                window.addEventListener('resize', function () { chart.resize(); });
+                            })();
+                            </script>
+                        <?php } ?>
+                    </div>
+                </div>
+                <?php } ?>
+                <?php
 
                 $sql = "SELECT * FROM `acmer` WHERE `user_id`=? AND `status`=0 ORDER BY weight desc, join_time";
                 $res = pdo_query($sql, $user);
@@ -166,7 +323,6 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                             </tbody>
                         </table>
                         <div id="main1">
-                            <script src="./template/sta_sty/js/echarts.min.js"></script>
                             <script>
                                 var chartDom = document.getElementById('main1');
                                 var myChart = echarts.init(chartDom);
@@ -291,28 +447,83 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                 <div class="layui-card" style="margin-top: 16px;">
                     <div class="layui-card-header">尝试过的题目</div>
                     <div class="layui-card-body">
-                        <div class="layui-btn-container">
-                            <script language='javascript'>
-                                function p(id, c) {
-                                    document.write("<span class='oj-solved-item'><a href='problem.php?id=" + id + "'>" + id + "</a></span>");
-                                }
-
-                                var str = "<div style='color:black; font-size:16px; margin:8px;'>暂时没有未完成的题目，快去尝试新的题目吧!</div>";
-                                <?php $sql = "SELECT * FROM (SELECT DISTINCT `problem_id` AS p1 FROM solution WHERE `user_id`=?) AS t1 LEFT JOIN (SELECT DISTINCT `problem_id` AS p2 FROM solution WHERE `user_id`=? AND result=4) AS t2 ON p1=p2  WHERE p2 IS NULL AND p1>0 GROUP BY `p1` ORDER BY `p1` ASC";
-                                $num = 0;
-                                if ($result = pdo_query($sql, $user, $user)) {
-                                    foreach ($result as $row) {
-                                        echo "p($row[0],$row[1]);";
-                                        $num += 1;
-                                    }
-                                }
-                                if ($num == 0)
-                                    echo "document.write(str)";
-                                ?>
-                            </script>
-                        </div>
+                        <?php
+                        // 题目名要和题号一起显示，所以改成服务端输出：题目名里带引号也不会破坏页面。
+                        $kg_attempted = pdo_query(
+                            "SELECT t1.p1 AS problem_id,p.title FROM (SELECT DISTINCT problem_id AS p1 FROM solution WHERE user_id=?) AS t1 LEFT JOIN (SELECT DISTINCT problem_id AS p2 FROM solution WHERE user_id=? AND result=4) AS t2 ON t1.p1=t2.p2 LEFT JOIN problem p ON p.problem_id=t1.p1 WHERE t2.p2 IS NULL AND t1.p1>0 ORDER BY t1.p1 ASC",
+                            $user, $user);
+                        if (!$kg_attempted) { ?>
+                            <div class="kgp-muted">暂时没有未完成的题目，快去尝试新的题目吧!</div>
+                        <?php } else { ?>
+                            <div class="prob-list">
+                                <?php foreach ($kg_attempted as $kg_row) {
+                                    $kg_pid = intval($kg_row['problem_id']);
+                                    $kg_title = trim((string)$kg_row['title']);
+                                    ?>
+                                    <a class="prob-chip" href="problem.php?id=<?php echo $kg_pid; ?>">
+                                        <span class="prob-id"><?php echo $kg_pid; ?></span>
+                                        <?php if ($kg_title !== '') { ?><span class="prob-name" title="<?php echo htmlentities($kg_title, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlentities($kg_title, ENT_QUOTES, 'UTF-8'); ?></span><?php } ?>
+                                    </a>
+                                <?php } ?>
+                            </div>
+                        <?php } ?>
                     </div>
                 </div>
+                <?php if ($kg_can_recommend && $kg_profile) {
+                    $kg_rec_row = $kg_profile['recommend_domain_row'];
+                    $kg_recs = $kg_profile['recommendations'];
+                    ?>
+                <div class="layui-card" style="margin-top: 16px;">
+                    <div class="layui-card-header kgp-head">
+                        <span>为你推荐 <?php if ($kg_rec_row) { ?><span class="kgp-badge">补 · <?php echo htmlentities($kg_rec_row['name'], ENT_QUOTES, 'UTF-8'); ?></span><?php } ?></span>
+                        <?php if ($kg_rec_row) { ?><a href="knowledge_graph.php?domain=<?php echo urlencode($kg_rec_row['name']); ?>">看全部弱项 →</a><?php } ?>
+                    </div>
+                    <div class="layui-card-body">
+                        <?php if (!count($kg_recs)) { ?>
+                            <div class="kgp-muted">题库里暂时没有符合条件的练习题。</div>
+                        <?php } else {
+                            $kg_rec_name = $kg_rec_row ? htmlentities($kg_rec_row['name'], ENT_QUOTES, 'UTF-8') : '';
+                            $kg_rec_count = count($kg_recs);
+                            ?>
+                            <?php if ($kg_rec_row) { ?>
+                            <p class="rec-why">
+                                <?php if ($kg_rec_row['attempted'] === 0) { ?>
+                                    <b><?php echo $kg_rec_name; ?></b>还没有做过，共 <?php echo intval($kg_rec_row['problem_count']); ?> 道关联题，从这几道开始。
+                                <?php } else if ($kg_rec_row['attempted'] < 3) { ?>
+                                    <b><?php echo $kg_rec_name; ?></b>只做了 <?php echo intval($kg_rec_row['attempted']); ?>/<?php echo intval($kg_rec_row['problem_count']); ?> 道题，先补几道。
+                                <?php } else { ?>
+                                    <b><?php echo $kg_rec_name; ?></b>的掌握度是 <?php echo intval($kg_rec_row['mastery']); ?>%，<?php echo intval($kg_rec_row['problem_count']); ?> 道关联题做了 <?php echo intval($kg_rec_row['attempted']); ?> 道。
+                                <?php } ?>
+                                <?php if (!$kg_profile['gated']) { ?>
+                                    下面 <?php echo $kg_rec_count; ?> 题里有前置知识还没掌握的，可以先补前置。
+                                <?php } else if ($kg_rec_row['attempted'] === 0) { ?>
+                                    下面 <?php echo $kg_rec_count; ?> 题按难度从低到高挑，前置知识点都已通过。
+                                <?php } else { ?>
+                                    下面 <?php echo $kg_rec_count; ?> 题按你现在的水准挑，前置知识点都已通过。
+                                <?php } ?>
+                            </p>
+                            <?php } ?>
+                            <div class="prob-list">
+                                <?php foreach ($kg_recs as $kg_rec) {
+                                    $kg_pid = intval($kg_rec['id']);
+                                    $kg_title = htmlentities($kg_rec['title'], ENT_QUOTES, 'UTF-8');
+                                    ?>
+                                    <a class="prob-chip" href="problem.php?id=<?php echo $kg_pid; ?>">
+                                        <span class="prob-id"><?php echo $kg_pid; ?></span>
+                                        <span class="prob-name" title="<?php echo $kg_title; ?>"><?php echo $kg_title; ?></span>
+                                        <?php if ($kg_rec['status'] === 'retry') { ?>
+                                        <span class="prob-tag prob-tag-retry">再战</span>
+                                        <?php } else { ?>
+                                        <span class="prob-tag prob-tag-new">新题</span>
+                                        <?php } ?>
+                                    </a>
+                                <?php } ?>
+                            </div>
+                            <p class="rec-foot">判题后推荐会自动更新。<?php if ($kg_rec_row) { ?><a href="knowledge_graph.php?domain=<?php echo urlencode($kg_rec_row['name']); ?>">去知识地图看<?php echo htmlentities($kg_rec_row['short'], ENT_QUOTES, 'UTF-8'); ?> →</a><?php } ?></p>
+                        <?php } ?>
+                    </div>
+                </div>
+                <?php } ?>
                 <div class="layui-card" style="margin-top: 16px;">
                     <div class="layui-card-header">已通过的题目<a href="export_ac_code.php">
                             <button style="float:right; margin: 6px;"
@@ -321,22 +532,26 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                             </button>
                         </a></div>
                     <div class="layui-card-body">
-                        <div class="layui-btn-container">
-                            <script language='javascript'>
-                                function p(id, c) {
-                                    document.write("<span class='oj-solved-item'><a href='problem.php?id=" + id + "'>" + id + "</a><a aria-label='查看题目 " + id + " 的提交记录' href='status.php?user_id=<?php echo urlencode($user)?>&problem_id=" + id + "'>" + c + " 次</a></span>");
-                                }
-                                <?php $sql = "SELECT `problem_id`,count(1) from solution where `user_id`=? and problem_id>0 and result=4 group by `problem_id` ORDER BY `problem_id` ASC";
-                                if ($result = pdo_query($sql, $user)) {
-                                    foreach ($result as $row)
-
-//                                        echo "p(1000,1);";
-                                        echo "p($row[0],$row[1]);";
-                                }
-
-                                ?>
-                            </script>
-                        </div>
+                        <?php
+                        $kg_solved = pdo_query(
+                            "SELECT s.problem_id,p.title,COUNT(1) AS times FROM solution s LEFT JOIN problem p ON p.problem_id=s.problem_id WHERE s.user_id=? AND s.problem_id>0 AND s.result=4 GROUP BY s.problem_id,p.title ORDER BY s.problem_id ASC",
+                            $user);
+                        if ($kg_solved) { ?>
+                            <div class="prob-list">
+                                <?php foreach ($kg_solved as $kg_row) {
+                                    $kg_pid = intval($kg_row['problem_id']);
+                                    $kg_title = trim((string)$kg_row['title']);
+                                    ?>
+                                    <span class="prob-chip">
+                                        <a class="prob-link" href="problem.php?id=<?php echo $kg_pid; ?>">
+                                            <span class="prob-id"><?php echo $kg_pid; ?></span>
+                                            <?php if ($kg_title !== '') { ?><span class="prob-name" title="<?php echo htmlentities($kg_title, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlentities($kg_title, ENT_QUOTES, 'UTF-8'); ?></span><?php } ?>
+                                        </a>
+                                        <a class="prob-count" aria-label="查看题目 <?php echo $kg_pid; ?> 的提交记录" href="status.php?user_id=<?php echo urlencode($user); ?>&amp;problem_id=<?php echo $kg_pid; ?>"><?php echo intval($kg_row['times']); ?> 次</a>
+                                    </span>
+                                <?php } ?>
+                            </div>
+                        <?php } ?>
                     </div>
                 </div>
             </div>

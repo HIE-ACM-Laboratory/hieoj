@@ -1,7 +1,8 @@
 (function(){
 'use strict';
 var data=window.KG_DATA;if(!data||!data.nodes||!data.nodes.length)return;
-var state={domain:data.domains[0].name,selected:null,query:'',view:window.innerWidth<680?'list':'graph'},nodeBySlug={};
+var state={domain:initialDomain(data),selected:null,query:'',view:window.innerWidth<680?'list':'graph'},nodeBySlug={};
+function initialDomain(d){var want=typeof window.KG_INITIAL_DOMAIN==='string'?window.KG_INITIAL_DOMAIN:'';for(var i=0;i<d.domains.length;i++){if(d.domains[i].name===want)return want}return d.domains[0].name}
 data.nodes.forEach(function(n){nodeBySlug[n.slug]=n});
 var domainsEl=document.getElementById('kg-domains'),svg=document.getElementById('kg-svg'),listEl=document.getElementById('kg-list'),mapEl=document.getElementById('kg-map'),panelEl=document.getElementById('kg-panel'),searchEl=document.getElementById('kg-search'),graphButton=document.getElementById('kg-graph-view'),listButton=document.getElementById('kg-list-view'),continueButton=document.getElementById('kg-continue'),nextEl=document.getElementById('kg-next'),NS='http://www.w3.org/2000/svg';
 function el(name,cls,text){var x=document.createElement(name);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x}
