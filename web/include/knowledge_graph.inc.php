@@ -559,7 +559,7 @@ function kg_rank_problems($candidates, $limit = 3, $maxNew = 2, $maxRetry = 1) {
     return $picked;
 }
 
-function kg_student_profile($userId) {
+function kg_student_profile($userId, $withRecommendations = true) {
     $empty = array(
         'domains' => array(), 'verdict' => kg_profile_verdict(array()), 'recommendations' => array(),
         'recommend_domain' => null, 'recommend_domain_row' => null, 'gated' => true,
@@ -593,34 +593,36 @@ function kg_student_profile($userId) {
     $recommendRow = null;
     $gated = true;
 
-    // 推荐是「这个学生该练什么」，主页对所有人可见，所以访客看别人主页时也照常计算。
-    $domainSlugs = array();
-    foreach ($nodes as $slug => $node) $domainSlugs[$node['domain']][] = $slug;
+    // 推荐只给登录用户看；匿名访客跳过公开题和前置关系查询，不白跑两条全量 SQL。
+    if ($withRecommendations) {
+        $domainSlugs = array();
+        foreach ($nodes as $slug => $node) $domainSlugs[$node['domain']][] = $slug;
 
-    $publicIds = kg_public_problem_ids();
-    $prereq = kg_prerequisite_map($nodeIdToSlug);
-    $prereqUnavailable = ($prereq === false);
-    if ($prereqUnavailable) $prereq = array();
+        $publicIds = kg_public_problem_ids();
+        $prereq = kg_prerequisite_map($nodeIdToSlug);
+        $prereqUnavailable = ($prereq === false);
+        if ($prereqUnavailable) $prereq = array();
 
-    $order = kg_recommend_domain_order($domains);
-    // 前置关系读取失败时不假装「前置都已通过」：跳过门槛轮，直接走不带门槛的兜底。
-    $gateOptions = $prereqUnavailable ? array(false) : array(true, false);
-    // 先按前置门槛；整站都被门槛挡住时去掉门槛兜底，宁可推一道「建议先补前置」的题也不留空白。
-    foreach ($gateOptions as $useGate) {
-        foreach ($order as $domainName) {
-            $candidates = kg_domain_candidates($domainName, $domainSlugs, $nodes, $nodeProgress, $probIndex['nodeProblems'], $userResults, $publicIds, $prereq, $nodeMastery, $useGate);
-            $picked = kg_rank_problems($candidates, 3);
-            if (count($picked)) {
-                $recommendations = $picked;
-                $recommendDomain = $domainName;
-                $gated = $useGate;
-                break 2;
+        $order = kg_recommend_domain_order($domains);
+        // 前置关系读取失败时不假装「前置都已通过」：跳过门槛轮，直接走不带门槛的兜底。
+        $gateOptions = $prereqUnavailable ? array(false) : array(true, false);
+        // 先按前置门槛；整站都被门槛挡住时去掉门槛兜底，宁可推一道「建议先补前置」的题也不留空白。
+        foreach ($gateOptions as $useGate) {
+            foreach ($order as $domainName) {
+                $candidates = kg_domain_candidates($domainName, $domainSlugs, $nodes, $nodeProgress, $probIndex['nodeProblems'], $userResults, $publicIds, $prereq, $nodeMastery, $useGate);
+                $picked = kg_rank_problems($candidates, 3);
+                if (count($picked)) {
+                    $recommendations = $picked;
+                    $recommendDomain = $domainName;
+                    $gated = $useGate;
+                    break 2;
+                }
             }
         }
-    }
 
-    foreach ($domains as $domain) {
-        if ($recommendDomain !== null && $domain['name'] === $recommendDomain) { $recommendRow = $domain; break; }
+        foreach ($domains as $domain) {
+            if ($recommendDomain !== null && $domain['name'] === $recommendDomain) { $recommendRow = $domain; break; }
+        }
     }
 
     return array(

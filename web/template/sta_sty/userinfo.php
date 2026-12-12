@@ -505,7 +505,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                         <?php } ?>
                     </div>
                 </div>
-                <?php if ($kg_profile && count($kg_profile['domains'])) {
+                <?php if ($kg_can_recommend && $kg_profile && count($kg_profile['domains'])) {
                     $kg_rec_row = $kg_profile['recommend_domain_row'];
                     $kg_recs = $kg_profile['recommendations'];
                     ?>
