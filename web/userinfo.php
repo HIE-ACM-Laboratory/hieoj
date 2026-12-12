@@ -95,11 +95,11 @@ foreach($result as $row){
 $kg_profile = null;
 $kg_is_owner = isset($_SESSION[$OJ_NAME.'_user_id']) && $_SESSION[$OJ_NAME.'_user_id'] === $user;
 $kg_is_admin = isset($_SESSION[$OJ_NAME.'_administrator']);
-// 推荐只给本人；其他人看主页时只展示聚合的领域掌握度。
-$kg_can_recommend = $kg_is_owner;
 // 完整题目列表只给本人或管理员；其他访客只看数量，避免泄露隐藏题/比赛题标题。
 $kg_can_view_problems = $kg_is_owner || $kg_is_admin;
-if (kg_schema_ready()) $kg_profile = kg_student_profile($user, $kg_can_recommend);
+// 推荐对所有访客开放：老师/同学都能看到这个学生的弱项练习建议。
+// 推荐题只取 practice_public_sql() 的公开练习题，不会带出隐藏题或比赛进行中的题。
+if (kg_schema_ready()) $kg_profile = kg_student_profile($user);
 
 // 按用户要求恢复原始 User Info 页面外观（sta_sty 模板）
 require("template/sta_sty/userinfo.php");

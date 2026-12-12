@@ -7,7 +7,6 @@
  */
 
 $GLOBALS['kg_current_user'] = 'alice';
-$GLOBALS['kg_query_log'] = array();
 
 function kg_nodes() {
     return array(
@@ -79,7 +78,6 @@ function kg_public_ids($user) {
 
 function pdo_query($sql, ...$args) {
     $flat = trim(preg_replace('/\s+/', ' ', $sql));
-    $GLOBALS['kg_query_log'][] = $flat;
     $user = isset($args[0]) ? $args[0] : null;
     $GLOBALS['kg_current_user'] = $user;
     if (strpos($flat, 'information_schema.tables') !== false) return array(array(4));
@@ -237,14 +235,12 @@ $masteredVerdict = kg_profile_verdict(array(
 ));
 check($masteredVerdict['weak'], null, '最低分达到 60% 时不标成最该练');
 
-// ---------- 非本人不计算推荐，也不查公开题/前置关系 ----------
-$GLOBALS['kg_query_log'] = array();
-$aliceNoRec = kg_student_profile('alice', false);
-check($aliceNoRec['recommendations'], array(), '非本人没有推荐');
-check($aliceNoRec['recommend_domain'], null, '非本人没有推荐领域');
-$noRecSql = implode("\n", $GLOBALS['kg_query_log']);
-check_true(strpos($noRecSql, 'SELECT p.problem_id FROM problem p WHERE') === false, '非本人不查公开题');
-check_true(strpos($noRecSql, "relation='prerequisite'") === false, '非本人不查前置关系');
+// ---------- 推荐与访问者身份无关：任何访客看到的是同一个学生的推荐 ----------
+check_true(count($carol['recommendations']) > 0, '只有再战题的领域也会给出推荐');
+check(array_map(function ($r) { return $r['id']; }, $carol['recommendations']), array(101, 105), '再战名额用完后第二轮会补满');
+foreach ($carol['recommendations'] as $rec) {
+    check_true(in_array($rec['id'], array(101, 102, 103, 104, 105), true), '推荐只会来自公开练习题');
+}
 
 // ---------- 前置 SQL 失败：走无门槛兜底，不假称已通过 ----------
 $GLOBALS['kg_prereq_fail'] = true;

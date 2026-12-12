@@ -197,9 +197,9 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                     <div class="layui-card-body">
                         <?php if (!count($kg_radar)) { ?>
                             <div class="kgp-empty">
-                                <span class="big">还没有判题记录</span>
-                                去题库做几道题，这里就会长出一张能力图；同一领域积累到 3 道题后才会给出强弱结论。
-                                <br><a class="btn" href="problemset.php">去题库练一练</a>
+                                <span class="big">还没有可画像的练习记录</span>
+                                做过带知识点标签的题，这里才会长出一张能力图；同一领域积累到 3 道题后才会给出强弱结论。
+                                <?php if ($kg_is_owner) { ?><br><a class="btn" href="problemset.php">去题库练一练</a><?php } ?>
                             </div>
                         <?php } else { ?>
                             <?php if ($kg_verdict && $kg_verdict['weak'] && $kg_verdict['strong']) { ?>
@@ -212,7 +212,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                 <span class="k">· 已做 <?php echo intval($kg_verdict['strong']['attempted']); ?>/<?php echo intval($kg_verdict['strong']['problem_count']); ?> 题</span>
                             </p>
                             <?php } else if ($kg_verdict && $kg_verdict['sampled_count'] >= 2) { ?>
-                            <p class="kgp-verdict"><span class="k"><?php echo $kg_verdict['mastered_count'] === $kg_verdict['sampled_count'] ? '已判定的领域都达到了 60%，暂无明显短板。' : '各领域掌握度接近，暂无明显短板。'; ?></span></p>
+                            <p class="kgp-verdict"><span class="k"><?php echo $kg_verdict['mastered_count'] === $kg_verdict['sampled_count'] ? '已判定的领域都达到了 60%，暂无明显短板。' : '几个领域的掌握度接近，暂时拉不开差距，先挑一个多练几道。'; ?></span></p>
                             <?php } else if ($kg_verdict && $kg_verdict['sampled_count'] === 1) { ?>
                             <p class="kgp-verdict"><span class="k">目前只有一个领域有足够样本，暂不做强弱对比。</span></p>
                             <?php } else { ?>
@@ -505,14 +505,14 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                         <?php } ?>
                     </div>
                 </div>
-                <?php if ($kg_can_recommend && $kg_profile) {
+                <?php if ($kg_profile && count($kg_profile['domains'])) {
                     $kg_rec_row = $kg_profile['recommend_domain_row'];
                     $kg_recs = $kg_profile['recommendations'];
                     ?>
                 <div class="layui-card" style="margin-top: 16px;">
                     <div class="layui-card-header kgp-head">
-                        <span>为你推荐 <?php if ($kg_rec_row) { ?><span class="kgp-badge">补 · <?php echo htmlentities($kg_rec_row['name'], ENT_QUOTES, 'UTF-8'); ?></span><?php } ?></span>
-                        <?php if ($kg_rec_row) { ?><a href="knowledge_graph.php?domain=<?php echo urlencode($kg_rec_row['name']); ?>">看全部弱项 →</a><?php } ?>
+                        <span><?php echo $kg_is_owner ? '为你推荐' : '推荐练习'; ?> <?php if ($kg_rec_row) { ?><span class="kgp-badge">补 · <?php echo htmlentities($kg_rec_row['name'], ENT_QUOTES, 'UTF-8'); ?></span><?php } ?></span>
+                        <?php if ($kg_is_owner && $kg_rec_row) { ?><a href="knowledge_graph.php?domain=<?php echo urlencode($kg_rec_row['name']); ?>">看全部弱项 →</a><?php } ?>
                     </div>
                     <div class="layui-card-body">
                         <?php if (!count($kg_recs)) { ?>
@@ -535,7 +535,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                 <?php } else if ($kg_rec_row['attempted'] === 0) { ?>
                                     下面 <?php echo $kg_rec_count; ?> 题按难度从低到高挑，前置知识点都已通过。
                                 <?php } else { ?>
-                                    下面 <?php echo $kg_rec_count; ?> 题按你现在的水准挑，前置知识点都已通过。
+                                    下面 <?php echo $kg_rec_count; ?> 题按<?php echo $kg_is_owner ? '你现在的水准' : '目前的水准'; ?>挑，前置知识点都已通过。
                                 <?php } ?>
                             </p>
                             <?php } ?>
@@ -555,7 +555,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                     </a>
                                 <?php } ?>
                             </div>
-                            <p class="rec-foot">判题后推荐会自动更新。<?php if ($kg_rec_row) { ?><a href="knowledge_graph.php?domain=<?php echo urlencode($kg_rec_row['name']); ?>">去知识地图看<?php echo htmlentities($kg_rec_row['short'], ENT_QUOTES, 'UTF-8'); ?> →</a><?php } ?></p>
+                            <p class="rec-foot">判题后推荐会自动更新。<?php if ($kg_is_owner && $kg_rec_row) { ?><a href="knowledge_graph.php?domain=<?php echo urlencode($kg_rec_row['name']); ?>">去知识地图看<?php echo htmlentities($kg_rec_row['short'], ENT_QUOTES, 'UTF-8'); ?> →</a><?php } ?></p>
                         <?php } ?>
                     </div>
                 </div>

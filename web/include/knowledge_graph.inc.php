@@ -235,12 +235,28 @@ function kg_index_problems($problemRows, $tagToNodes, $slugs) {
 
 // ---------- 数据库读取 ----------
 
-function kg_load_catalog_rows() {
-    $nodeRows = pdo_query("SELECT id,slug,name,domain,description,sort_order FROM knowledge_node WHERE status=1 ORDER BY domain,sort_order,id");
-    $mappingRows = pdo_query("SELECT m.node_id,c.id category_id,c.`content-1`,c.`content-2` FROM knowledge_node_category m JOIN category c ON c.id=m.category_id AND c.status=0 JOIN knowledge_node n ON n.id=m.node_id AND n.status=1 ORDER BY m.node_id,c.priority,c.id");
-    $aliasRows = pdo_query("SELECT a.node_id,a.tag_text FROM knowledge_node_tag_alias a JOIN knowledge_node n ON n.id=a.node_id AND n.status=1 ORDER BY a.tag_text,a.node_id");
-    $problemRows = pdo_query("SELECT problem_id,title,source,submit,accepted FROM problem WHERE defunct='N' ORDER BY problem_id");
-    return array($nodeRows, $mappingRows, $aliasRows, $problemRows);
+// 四张表的原始行。知识点目录和题目清单整站共用，主页画像每个访客都会读一次，
+// 所以允许按需缓存（知识地图/管理页仍然每次读最新数据，方便改完标签立刻生效）。
+function kg_load_catalog_rows($useCache = false) {
+    // 缓存键带上站点名和域名，和页缓存一样避免同机多站点互相污染。
+    global $OJ_NAME;
+    $cacheKey = 'kg_catalog_v1_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '');
+    if ($useCache && function_exists('cache_get')) {
+        $cached = cache_get($cacheKey);
+        if (is_array($cached) && count($cached) === 4) return $cached;
+    }
+    $rows = array(
+        pdo_query("SELECT id,slug,name,domain,description,sort_order FROM knowledge_node WHERE status=1 ORDER BY domain,sort_order,id"),
+        pdo_query("SELECT m.node_id,c.id category_id,c.`content-1`,c.`content-2` FROM knowledge_node_category m JOIN category c ON c.id=m.category_id AND c.status=0 JOIN knowledge_node n ON n.id=m.node_id AND n.status=1 ORDER BY m.node_id,c.priority,c.id"),
+        pdo_query("SELECT a.node_id,a.tag_text FROM knowledge_node_tag_alias a JOIN knowledge_node n ON n.id=a.node_id AND n.status=1 ORDER BY a.tag_text,a.node_id"),
+        pdo_query("SELECT problem_id,title,source,submit,accepted FROM problem WHERE defunct='N' ORDER BY problem_id"),
+    );
+    // 只要有一条读失败就不写缓存，避免把一次数据库抖动固定 60 秒。
+    foreach ($rows as $row) {
+        if ($row === false) return $rows;
+    }
+    if ($useCache && function_exists('cache_set')) cache_set($cacheKey, $rows, 60);
+    return $rows;
 }
 
 function kg_user_results($userId) {
@@ -543,14 +559,14 @@ function kg_rank_problems($candidates, $limit = 3, $maxNew = 2, $maxRetry = 1) {
     return $picked;
 }
 
-function kg_student_profile($userId, $withRecommendations = true) {
+function kg_student_profile($userId) {
     $empty = array(
         'domains' => array(), 'verdict' => kg_profile_verdict(array()), 'recommendations' => array(),
         'recommend_domain' => null, 'recommend_domain_row' => null, 'gated' => true,
     );
     if ($userId === null || $userId === '') return $empty;
 
-    list($nodeRows, $mappingRows, $aliasRows, $problemRows) = kg_load_catalog_rows();
+    list($nodeRows, $mappingRows, $aliasRows, $problemRows) = kg_load_catalog_rows(true);
     $index = kg_index_nodes($nodeRows);
     if (!count($index['nodes'])) return $empty;
     $nodes = $index['nodes'];
@@ -577,36 +593,34 @@ function kg_student_profile($userId, $withRecommendations = true) {
     $recommendRow = null;
     $gated = true;
 
-    // 推荐只给本人看；非本人跳过公开题和前置关系查询，避免主页为他人多跑两条全量 SQL。
-    if ($withRecommendations) {
-        $domainSlugs = array();
-        foreach ($nodes as $slug => $node) $domainSlugs[$node['domain']][] = $slug;
+    // 推荐是「这个学生该练什么」，主页对所有人可见，所以访客看别人主页时也照常计算。
+    $domainSlugs = array();
+    foreach ($nodes as $slug => $node) $domainSlugs[$node['domain']][] = $slug;
 
-        $publicIds = kg_public_problem_ids();
-        $prereq = kg_prerequisite_map($nodeIdToSlug);
-        $prereqUnavailable = ($prereq === false);
-        if ($prereqUnavailable) $prereq = array();
+    $publicIds = kg_public_problem_ids();
+    $prereq = kg_prerequisite_map($nodeIdToSlug);
+    $prereqUnavailable = ($prereq === false);
+    if ($prereqUnavailable) $prereq = array();
 
-        $order = kg_recommend_domain_order($domains);
-        // 前置关系读取失败时不假装「前置都已通过」：跳过门槛轮，直接走不带门槛的兜底。
-        $gateOptions = $prereqUnavailable ? array(false) : array(true, false);
-        // 先按前置门槛；整站都被门槛挡住时去掉门槛兜底，宁可推一道「建议先补前置」的题也不留空白。
-        foreach ($gateOptions as $useGate) {
-            foreach ($order as $domainName) {
-                $candidates = kg_domain_candidates($domainName, $domainSlugs, $nodes, $nodeProgress, $probIndex['nodeProblems'], $userResults, $publicIds, $prereq, $nodeMastery, $useGate);
-                $picked = kg_rank_problems($candidates, 3);
-                if (count($picked)) {
-                    $recommendations = $picked;
-                    $recommendDomain = $domainName;
-                    $gated = $useGate;
-                    break 2;
-                }
+    $order = kg_recommend_domain_order($domains);
+    // 前置关系读取失败时不假装「前置都已通过」：跳过门槛轮，直接走不带门槛的兜底。
+    $gateOptions = $prereqUnavailable ? array(false) : array(true, false);
+    // 先按前置门槛；整站都被门槛挡住时去掉门槛兜底，宁可推一道「建议先补前置」的题也不留空白。
+    foreach ($gateOptions as $useGate) {
+        foreach ($order as $domainName) {
+            $candidates = kg_domain_candidates($domainName, $domainSlugs, $nodes, $nodeProgress, $probIndex['nodeProblems'], $userResults, $publicIds, $prereq, $nodeMastery, $useGate);
+            $picked = kg_rank_problems($candidates, 3);
+            if (count($picked)) {
+                $recommendations = $picked;
+                $recommendDomain = $domainName;
+                $gated = $useGate;
+                break 2;
             }
         }
+    }
 
-        foreach ($domains as $domain) {
-            if ($recommendDomain !== null && $domain['name'] === $recommendDomain) { $recommendRow = $domain; break; }
-        }
+    foreach ($domains as $domain) {
+        if ($recommendDomain !== null && $domain['name'] === $recommendDomain) { $recommendRow = $domain; break; }
     }
 
     return array(
