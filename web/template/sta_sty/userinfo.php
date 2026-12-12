@@ -41,7 +41,6 @@
         .kgp-legend .dot-fill{background:#245dd8}
         .kgp-legend .dot-ref{background:none;border-top:2px dashed #b9c5d6;border-radius:0;height:0;width:14px;vertical-align:4px}
         .kgp-legend .dot-none{background:#c2cbd8}
-        .kgp-note{font-size:11.5px;color:#7b8a9e;line-height:1.7;margin:7px 0 0}
         .kgp-muted{color:#7b8a9e;font-size:13px;line-height:1.8;margin:4px 0}
         .kgp-empty{border:1px dashed #cfd9e6;border-radius:8px;background:#fbfcfe;padding:22px 16px;
             text-align:center;color:#596a82;font-size:13px;line-height:1.8}
@@ -55,16 +54,16 @@
         .kgp-bar-track{height:6px;background:#eef2f8;border-radius:999px;overflow:hidden}
         .kgp-bar-track i{display:block;height:100%;background:#245dd8;border-radius:inherit}
         .kgp-bar-score{text-align:right;font-variant-numeric:tabular-nums;color:#25344a}
-        /* ---- 题目小框：尝试过 / 已通过 / 为你推荐 三个板块共用同一形态 ---- */
-        .prob-list{display:flex;flex-wrap:wrap;gap:6px}
-        .prob-chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;
+        /* ---- 题目小框：尝试过 / 已通过 / 为你推荐 三个板块共用同一形态，一行五个 ---- */
+        .prob-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+        .prob-chip{display:flex;align-items:center;gap:6px;min-width:0;width:100%;box-sizing:border-box;
             border:1px solid #e6ebf3;border-radius:4px;padding:3px 9px;font-size:12.5px;line-height:1.55;
             color:#25344a;text-decoration:none;background:#fff}
         a.prob-chip:hover{border-color:#c3d3f0;background:#fafcff}
-        .prob-link{display:inline-flex;align-items:center;gap:7px;min-width:0;color:inherit;text-decoration:none}
+        .prob-link{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;color:inherit;text-decoration:none}
         .prob-link:hover .prob-name{color:#245dd8}
         .prob-id{color:#245dd8;font-weight:600;font-variant-numeric:tabular-nums;flex:none}
-        .prob-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
+        .prob-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .prob-count{color:#9aa8ba;font-size:11.5px;text-decoration:none;flex:none}
         .prob-count:hover{color:#245dd8}
         .prob-tag{font-size:10.5px;line-height:1.5;padding:1px 6px;border-radius:3px;white-space:nowrap;flex:none}
@@ -73,8 +72,8 @@
         .rec-why{font-size:12.5px;color:#596a82;background:#f7f9fc;border:1px solid #e6ebf3;
             border-radius:6px;padding:8px 10px;margin:0 0 10px;line-height:1.65}
         .rec-why b{color:#25344a}
-        .rec-foot{font-size:11.5px;color:#7b8a9e;margin-top:10px;padding-top:8px;border-top:1px dashed #e6ebf3}
-        .rec-foot a{color:#245dd8;text-decoration:none}
+        @media (max-width: 768px) { .prob-list{grid-template-columns:repeat(3,minmax(0,1fr))} }
+        @media (max-width: 480px) { .prob-list{grid-template-columns:repeat(2,minmax(0,1fr))} }
     </style>
 <div class="oj-page-heading"><h1>用户主页</h1>
 <?php if (isset($_SESSION[$OJ_NAME.'_user_id']) && $_SESSION[$OJ_NAME.'_user_id'] === $user) { ?>
@@ -162,6 +161,35 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                     </div>
                 </div>
                 <?php
+
+                $sql = "SELECT * FROM `acmer` WHERE `user_id`=? AND `status`=0 ORDER BY weight desc, join_time";
+                $res = pdo_query($sql, $user);
+
+
+                $sql_achieve = "SELECT achieve.year, achieve.content, achieve.award FROM `achieve` WHERE user_id=? AND `status`=1 ORDER BY time DESC";
+                $result_achieve = pdo_query( $sql_achieve, $user );
+                if ( $result_achieve || count($res) != 0) {
+
+                    echo "<div class='layui-panel' style='margin-top: 16px;'>"
+                        ."<div class='layui-card-header'>个人成就";
+                    echo "</div>"
+                        ."<div class='layui-card-body'>"
+                        ."<table class='layui-table'  lay-skin='nob'>"
+                        ."<tbody>";
+                    foreach ($res as $i)
+                        echo "<span class='layui-badge' style='margin-left:1px; margin-right:1px; background-color: " . htmlentities($i['color'], ENT_QUOTES, "UTF-8") . ";'>" . htmlentities($i['value'], ENT_QUOTES, "UTF-8") . "</span>";
+
+                        foreach ( $result_achieve as $row ) {
+                            echo "<tr>"
+                                ."<th>"."[".htmlentities($row['year'], ENT_QUOTES, "UTF-8")."]&nbsp&nbsp".htmlentities($row['content'], ENT_QUOTES, "UTF-8")."</th>"
+                                ."<th>".htmlentities($row['award'], ENT_QUOTES, "UTF-8")."</th>"
+                                ."</tr>";
+                        }
+                    echo "</tbody>"
+                        ."</table>"
+                        ."</div>"
+                        ."</div>";
+                }
                 // ---- 知识点画像：与知识地图共用掌握度口径 ----
                 $kg_verdict = $kg_profile ? $kg_profile['verdict'] : null;
                 $kg_map_link = 'knowledge_graph.php';
@@ -181,14 +209,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                     }
                 }
                 $kg_weak_name = ($kg_verdict && $kg_verdict['weak']) ? $kg_verdict['weak']['name'] : '';
-                $kg_untouched = array();
-                if ($kg_profile) {
-                    foreach ($kg_profile['domains'] as $kg_domain) {
-                        if ($kg_domain['attempted'] === 0) $kg_untouched[] = $kg_domain['name'];
-                    }
-                }
-                ?>
-                <?php if ($kg_profile && count($kg_profile['domains'])) { ?>
+                if ($kg_profile && count($kg_profile['domains'])) { ?>
                 <div class="layui-card" style="margin-top: 16px;">
                     <div class="layui-card-header kgp-head">
                         <span>知识点画像 <span class="kgp-badge" title="至少做过 3 道关联题、且掌握度达到 60% 的知识领域个数">已掌握 <?php echo intval($kg_verdict['mastered_count']); ?> / <?php echo intval($kg_verdict['domain_count']); ?> 领域</span></span>
@@ -235,13 +256,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                 </div>
                                 <?php } ?>
                             </div>
-                            <div class="kgp-legend">
-                                <span><i class="dot-fill"></i>掌握度</span>
-                                <span>达到 60% 视为基本掌握</span>
-                            </div>
-                            <p class="kgp-note">练过的领域不足 3 个，先用列表展示；达到 3 个后自动切换为雷达图。</p>
                             <?php } ?>
-                            <p class="kgp-note">掌握度 = 各知识点按基础/进阶/困难 40/40/20 加权后取平均，与知识地图同一口径；<?php echo count($kg_untouched) ? htmlentities(implode('、', $kg_untouched), ENT_QUOTES, 'UTF-8').'还没开始，' : ''; ?>未计入图形。</p>
                             <?php if (count($kg_radar) >= 3) { ?>
                             <script>
                             (function () {
@@ -302,37 +317,6 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                     </div>
                 </div>
                 <?php } ?>
-                <?php
-
-                $sql = "SELECT * FROM `acmer` WHERE `user_id`=? AND `status`=0 ORDER BY weight desc, join_time";
-                $res = pdo_query($sql, $user);
-
-
-                $sql_achieve = "SELECT achieve.year, achieve.content, achieve.award FROM `achieve` WHERE user_id=? AND `status`=1 ORDER BY time DESC";
-                $result_achieve = pdo_query( $sql_achieve, $user );
-                if ( $result_achieve || count($res) != 0) {
-
-                    echo "<div class='layui-panel' style='margin-top: 16px;'>"
-                        ."<div class='layui-card-header'>个人成就";
-                    echo "</div>"
-                        ."<div class='layui-card-body'>"
-                        ."<table class='layui-table'  lay-skin='nob'>"
-                        ."<tbody>";
-                    foreach ($res as $i)
-                        echo "<span class='layui-badge' style='margin-left:1px; margin-right:1px; background-color: " . htmlentities($i['color'], ENT_QUOTES, "UTF-8") . ";'>" . htmlentities($i['value'], ENT_QUOTES, "UTF-8") . "</span>";
-
-                        foreach ( $result_achieve as $row ) {
-                            echo "<tr>"
-                                ."<th>"."[".htmlentities($row['year'], ENT_QUOTES, "UTF-8")."]&nbsp&nbsp".htmlentities($row['content'], ENT_QUOTES, "UTF-8")."</th>"
-                                ."<th>".htmlentities($row['award'], ENT_QUOTES, "UTF-8")."</th>"
-                                ."</tr>";
-                        }
-                    echo "</tbody>"
-                        ."</table>"
-                        ."</div>"
-                        ."</div>";
-                }
-                ?>
                 <div class="layui-card" style="margin-top: 16px;">
                     <div class="layui-card-header">提交信息</div>
                     <div class="layui-card-body">
@@ -555,7 +539,6 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                     </a>
                                 <?php } ?>
                             </div>
-                            <p class="rec-foot">判题后推荐会自动更新。<?php if ($kg_is_owner && $kg_rec_row) { ?><a href="knowledge_graph.php?domain=<?php echo urlencode($kg_rec_row['name']); ?>">去知识地图看<?php echo htmlentities($kg_rec_row['short'], ENT_QUOTES, 'UTF-8'); ?> →</a><?php } ?></p>
                         <?php } ?>
                     </div>
                 </div>
