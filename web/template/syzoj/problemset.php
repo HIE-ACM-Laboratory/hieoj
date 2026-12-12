@@ -170,16 +170,37 @@
   font-weight: 500;
 }
 
-.ac-rate-high {
-  color: #198754;
+.difficulty-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+  white-space: nowrap;
+  color: #25344a;
+  cursor: help;
 }
 
-.ac-rate-medium {
-  color: #fd7e14;
+.difficulty-stars {
+  font-size: 14px;
+  letter-spacing: 1px;
 }
 
-.ac-rate-low {
-  color: #dc3545;
+.difficulty-stars .on {
+  color: #f0a14a;
+}
+
+.difficulty-stars .off {
+  color: #c2cbd8;
+}
+
+.difficulty-rate {
+  font-size: 12px;
+  color: #6b7a8f;
+  font-variant-numeric: tabular-nums;
+}
+
+.difficulty-unknown {
+  color: #9aa8ba;
 }
 
 .defunct-badge {
@@ -211,6 +232,17 @@
   .problems-table thead th:nth-child(1),
   .problems-table tbody td:nth-child(1) {
     display: none;
+  }
+
+  /* 窄屏把通过率换行放到星星下面：触屏触发不了 title 提示，直接隐藏等于丢失信息 */
+  .difficulty-cell {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .difficulty-rate {
+    display: block;
+    font-size: 11px;
   }
 }
 </style>
@@ -314,9 +346,9 @@
             <?php } ?>
             <th class="center aligned"><?php echo $MSG_PROBLEM_ID?></th>
             <th class="left aligned"><?php echo $MSG_TITLE?></th>
+            <th class="center aligned" title="<?php echo htmlspecialchars(oj_problem_star_note(), ENT_QUOTES, 'UTF-8'); ?>">难度</th>
             <th class="center aligned"><?php echo $MSG_SOVLED?></th>
             <th class="center aligned"><?php echo $MSG_SUBMIT?></th>
-            <th class="center aligned">正确率</th>
           </tr>
         </thead>
         <tbody>
@@ -367,20 +399,27 @@
               echo "</div>";
               echo "</td>";
               
-              echo "<td class='center aligned stats-cell'><a href=\"status.php?problem_id=".$row['problem_id']."&jresult=4\">".$row['accepted']."</a></td>";
-              echo "<td class='center aligned stats-cell'><a href='status.php?problem_id=".$row['problem_id']."'>".$row['submit']."</a></td>";
-              
-              if ($row['submit'] == 0) {
-                echo "<td class='center aligned'>0.000%</td>";
+              $accepted_count = intval($row['accepted']);
+              $submit_count = intval($row['submit']);
+              $stars = oj_problem_star_rating($accepted_count, $submit_count);
+              if ($stars === 0) {
+                $unknown_title = '提交 '.$submit_count.' 次，样本不足（至少 '.oj_problem_star_min_submissions().' 次），暂不判定难度';
+                $unknown_title = htmlspecialchars($unknown_title, ENT_QUOTES, 'UTF-8');
+                echo "<td class='center aligned'><span class='difficulty-cell difficulty-unknown' role='img' title='".$unknown_title."' aria-label='".$unknown_title."'>—</span></td>";
               } else {
-                $tt = sprintf ( "%.03lf%%", 100 * $row['accepted'] / $row['submit'] );
-                $rate_class = "";
-                $rate = 100 * $row['accepted'] / $row['submit'];
-                if ($rate >= 70) $rate_class = "ac-rate-high";
-                else if ($rate >= 30) $rate_class = "ac-rate-medium";
-                else $rate_class = "ac-rate-low";
-                echo "<td class='center aligned stats-cell $rate_class'>".$tt."</td>";
+                $rate_text = sprintf('%.1f%%', $submit_count > 0 ? 100 * $accepted_count / $submit_count : 0);
+                $star_title = '难度 '.$stars.'/5 · 通过率 '.$rate_text.'（通过 '.$accepted_count.' / 提交 '.$submit_count.'）';
+                $star_title = htmlspecialchars($star_title, ENT_QUOTES, 'UTF-8');
+                echo "<td class='center aligned'>";
+                echo "<span class='difficulty-cell' role='img' title='".$star_title."' aria-label='".$star_title."'>";
+                echo "<span class='difficulty-stars' aria-hidden='true'><span class='on'>".str_repeat('★', $stars)."</span><span class='off'>".str_repeat('☆', 5 - $stars)."</span></span>";
+                echo "<span class='difficulty-rate' aria-hidden='true'>".$rate_text."</span>";
+                echo "</span>";
+                echo "</td>";
               }
+
+              echo "<td class='center aligned stats-cell'><a href=\"status.php?problem_id=".$row['problem_id']."&jresult=4\">".$accepted_count."</a></td>";
+              echo "<td class='center aligned stats-cell'><a href='status.php?problem_id=".$row['problem_id']."'>".$submit_count."</a></td>";
               echo "</tr>";
             }
           ?>

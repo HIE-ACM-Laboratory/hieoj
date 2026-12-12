@@ -7,6 +7,7 @@ require_once('./include/db_info.inc.php');
 require_once('./include/const.inc.php');
 require_once('./include/memcache.php');
 require_once('./include/setlang.php');
+require_once('./include/problem_rating.inc.php');
 
 $view_title = "Problem Set";
 
