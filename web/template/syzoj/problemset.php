@@ -234,8 +234,15 @@
     display: none;
   }
 
+  /* 窄屏把通过率换行放到星星下面：触屏触发不了 title 提示，直接隐藏等于丢失信息 */
+  .difficulty-cell {
+    flex-direction: column;
+    gap: 2px;
+  }
+
   .difficulty-rate {
-    display: none;
+    display: block;
+    font-size: 11px;
   }
 }
 </style>
@@ -339,7 +346,7 @@
             <?php } ?>
             <th class="center aligned"><?php echo $MSG_PROBLEM_ID?></th>
             <th class="left aligned"><?php echo $MSG_TITLE?></th>
-            <th class="center aligned" title="按全站正确率计算：≥80% 1★，≥60% 2★，≥40% 3★，≥20% 4★，&lt;20% 5★；提交少于 10 次暂不判定">难度</th>
+            <th class="center aligned" title="<?php echo htmlspecialchars(oj_problem_star_note(), ENT_QUOTES, 'UTF-8'); ?>">难度</th>
             <th class="center aligned"><?php echo $MSG_SOVLED?></th>
             <th class="center aligned"><?php echo $MSG_SUBMIT?></th>
           </tr>
@@ -396,12 +403,12 @@
               $submit_count = intval($row['submit']);
               $stars = oj_problem_star_rating($accepted_count, $submit_count);
               if ($stars === 0) {
-                $unknown_title = '提交 '.$submit_count.' 次，样本不足（至少 10 次），暂不判定难度';
+                $unknown_title = '提交 '.$submit_count.' 次，样本不足（至少 '.oj_problem_star_min_submissions().' 次），暂不判定难度';
                 $unknown_title = htmlspecialchars($unknown_title, ENT_QUOTES, 'UTF-8');
                 echo "<td class='center aligned'><span class='difficulty-cell difficulty-unknown' role='img' title='".$unknown_title."' aria-label='".$unknown_title."'>—</span></td>";
               } else {
                 $rate_text = sprintf('%.1f%%', $submit_count > 0 ? 100 * $accepted_count / $submit_count : 0);
-                $star_title = '难度 '.$stars.'/5 · 正确率 '.$rate_text.'（通过 '.$accepted_count.' / 提交 '.$submit_count.'）';
+                $star_title = '难度 '.$stars.'/5 · 通过率 '.$rate_text.'（通过 '.$accepted_count.' / 提交 '.$submit_count.'）';
                 $star_title = htmlspecialchars($star_title, ENT_QUOTES, 'UTF-8');
                 echo "<td class='center aligned'>";
                 echo "<span class='difficulty-cell' role='img' title='".$star_title."' aria-label='".$star_title."'>";
