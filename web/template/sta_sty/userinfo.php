@@ -54,8 +54,10 @@
         .kgp-bar-track{height:6px;background:#eef2f8;border-radius:999px;overflow:hidden}
         .kgp-bar-track i{display:block;height:100%;background:#245dd8;border-radius:inherit}
         .kgp-bar-score{text-align:right;font-variant-numeric:tabular-nums;color:#25344a}
-        /* ---- 题目小框：尝试过 / 已通过 / 为你推荐 三个板块共用同一形态，一行五个 ---- */
-        .prob-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+        /* ---- 题目小框：尝试过 / 已通过 / 为你推荐 三个板块共用同一形态 ----
+           每个小框固定 170px 基准宽度，列数由可用宽度自动决定（auto-fill），
+           不再写死列数：宽屏多排、窄屏少排，题名不会再被压到只剩省略号。 */
+        .prob-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
         .prob-chip{display:flex;align-items:center;gap:6px;min-width:0;width:100%;box-sizing:border-box;
             border:1px solid #e6ebf3;border-radius:4px;padding:3px 9px;font-size:12.5px;line-height:1.55;
             color:#25344a;text-decoration:none;background:#fff}
@@ -72,7 +74,7 @@
         .rec-why{font-size:12.5px;color:#596a82;background:#f7f9fc;border:1px solid #e6ebf3;
             border-radius:6px;padding:8px 10px;margin:0 0 10px;line-height:1.65}
         .rec-why b{color:#25344a}
-        @media (max-width: 768px) { .prob-list{grid-template-columns:repeat(3,minmax(0,1fr))} }
+        /* 只有极窄屏才需要兜底成两列：170px 在 320px 宽度下会掉到一列 */
         @media (max-width: 480px) { .prob-list{grid-template-columns:repeat(2,minmax(0,1fr))} }
     </style>
 <div class="oj-page-heading"><h1>用户主页</h1>
@@ -170,7 +172,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                 $result_achieve = pdo_query( $sql_achieve, $user );
                 if ( $result_achieve || count($res) != 0) {
 
-                    echo "<div class='layui-panel' style='margin-top: 16px;'>"
+                    echo "<div class='layui-card' style='margin-top: 16px;'>"
                         ."<div class='layui-card-header'>个人成就";
                     echo "</div>"
                         ."<div class='layui-card-body'>"
