@@ -57,8 +57,9 @@
   </main>
   <script>
   window.KG_DATA = <?php echo json_encode($knowledge_graph_data, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
+  window.KG_INITIAL_DOMAIN = <?php echo json_encode(isset($knowledge_graph_domain) ? $knowledge_graph_domain : '', JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
   </script>
-  <script src="template/syzoj/js/knowledge-graph.js?v=20261208b"></script>
+  <script src="template/syzoj/js/knowledge-graph.js?v=20261211a"></script>
 <?php } ?>
 </div>
 
