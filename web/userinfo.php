@@ -91,7 +91,7 @@ foreach($result as $row){
 }
 
 /////////////////////////Template
-// 知识点画像与推荐：与知识地图共用同一套掌握度口径，避免两页显示不同的数字。
+// 学生个人画像与推荐：与知识地图共用同一套领域与掌握度口径，避免两页显示不同的数字。
 $kg_profile = null;
 $kg_is_logged_in = isset($_SESSION[$OJ_NAME.'_user_id']) && $_SESSION[$OJ_NAME.'_user_id'] !== '';
 $kg_is_owner = $kg_is_logged_in && $_SESSION[$OJ_NAME.'_user_id'] === $user;

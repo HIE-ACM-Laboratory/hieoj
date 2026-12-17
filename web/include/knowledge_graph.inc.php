@@ -121,20 +121,6 @@ function kg_domain_order() {
     return array('编程基础', '基础算法', '数据结构', '搜索', '动态规划', '数学', '字符串算法', '进阶专题');
 }
 
-// 雷达轴上的短名：卡片只有 300px 宽，八个四字标签会撞在一起。
-function kg_domain_short_name($name) {
-    static $map = null;
-    if ($map === null) {
-        $map = array(
-            '编程基础' => '基础', '基础算法' => '算法', '数据结构' => '结构', '搜索' => '搜索',
-            '动态规划' => 'DP', '数学' => '数学', '字符串算法' => '字符串', '进阶专题' => '进阶',
-        );
-    }
-    if (isset($map[$name])) return $map[$name];
-    if (preg_match('/^.{1,2}/u', (string)$name, $m)) return $m[0];
-    return (string)$name;
-}
-
 // 领域掌握度 = 下辖知识点掌握度的简单平均（无知识点的节点不计入）。
 // 知识地图与主页画像共用这一处舍入，避免两页显示不同的数字。
 function kg_domain_mastery($scores) {
@@ -384,14 +370,15 @@ function kg_load_graph($userId = null) {
     );
 }
 
-// ---------- 学生主页：知识点画像 + 推荐 ----------
+// ---------- 学生主页：学生个人画像 + 推荐 ----------
 
 function kg_domain_summary($nodes, $nodeProgress, $domainCounts) {
     $rows = array();
     foreach ($domainCounts as $name => $count) {
         $rows[$name] = array(
-            'name' => $name, 'short' => kg_domain_short_name($name), 'node_count' => $count,
-            'problem_count' => 0, 'attempted' => 0, 'accepted' => 0, 'mastery' => 0, 'coverage' => 0, 'state' => 'untouched',
+            'name' => $name, 'node_count' => $count,
+            'problem_count' => 0, 'attempted' => 0, 'accepted' => 0, 'mastery' => 0,
+            'coverage' => 0, 'completion' => 0, 'state' => 'untouched',
         );
     }
     $scores = array();
@@ -407,7 +394,9 @@ function kg_domain_summary($nodes, $nodeProgress, $domainCounts) {
     foreach ($rows as $name => &$row) {
         $row['mastery'] = kg_domain_mastery(isset($scores[$name]) ? $scores[$name] : array());
         $row['coverage'] = $row['problem_count'] > 0 ? intval(round(100 * $row['attempted'] / $row['problem_count'])) : 0;
-        // untouched 不画进雷达；thin 画但不参与强弱结论（样本不足 3 题）。
+        // 个人画像展示的题目百分比：做完（已通过）的题数 ÷ 该领域关联题总数。
+        $row['completion'] = $row['problem_count'] > 0 ? intval(round(100 * $row['accepted'] / $row['problem_count'])) : 0;
+        // untouched 仍会列出；thin 有做题记录但不参与强弱结论（样本不足 3 题）。
         if ($row['attempted'] === 0) $row['state'] = 'untouched';
         else if ($row['attempted'] < 3) $row['state'] = 'thin';
         else $row['state'] = 'sampled';
