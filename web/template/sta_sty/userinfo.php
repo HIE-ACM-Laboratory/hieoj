@@ -35,6 +35,12 @@
         .kgp-verdict .k{color:#596a82}
         .kgp-weak{color:#b4392c;font-weight:600}
         .kgp-strong{color:#1f7a4d;font-weight:600}
+        .kgp-chart{height:300px;margin-top:0}
+        .kgp-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:#596a82;margin-top:0}
+        .kgp-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+        .kgp-legend .dot-fill{background:#245dd8}
+        .kgp-legend .dot-ref{background:none;border-top:2px dashed #b9c5d6;border-radius:0;height:0;width:14px;vertical-align:4px}
+        .kgp-legend .dot-none{background:#c2cbd8}
         .kgp-muted{color:#7b8a9e;font-size:13px;line-height:1.8;margin:4px 0}
         .kgp-empty{border:1px dashed #cfd9e6;border-radius:8px;background:#fbfcfe;padding:22px 16px;
             text-align:center;color:#596a82;font-size:13px;line-height:1.8}
@@ -43,14 +49,12 @@
             padding:6px 14px;font-size:13px;text-decoration:none;display:inline-block;margin-top:10px}
         .kgp-count{font-size:13px;color:#596a82;line-height:1.8;margin:4px 0}
         .kgp-count b{color:#25344a;font-size:15px;font-variant-numeric:tabular-nums}
-        /* 八个领域与知识地图同名、同序；每行展示「百分比（做完/一共）」 */
-        .kgp-bars{display:grid;gap:7px;margin-top:10px}
+        .kgp-bars{display:grid;gap:8px;margin-top:10px}
         .kgp-bar{display:grid;grid-template-columns:5.6em 1fr auto;gap:8px;align-items:center;font-size:12px;color:#596a82}
         .kgp-bar-name{white-space:nowrap}
         .kgp-bar-track{height:6px;background:#eef2f8;border-radius:999px;overflow:hidden}
         .kgp-bar-track i{display:block;height:100%;background:#245dd8;border-radius:inherit}
         .kgp-bar-score{text-align:right;font-variant-numeric:tabular-nums;color:#25344a;white-space:nowrap;font-size:11.5px}
-        .kgp-note{color:#7b8a9e;font-size:11.5px;line-height:1.7;margin:8px 0 0}
         /* ---- 题目小框：尝试过 / 已通过 / 为你推荐 三个板块共用同一形态 ----
            每个小框固定 170px 基准宽度，列数由可用宽度自动决定（auto-fill），
            不再写死列数：宽屏多排、窄屏少排，题名不会再被压到只剩省略号。 */
@@ -189,18 +193,27 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                         ."</div>"
                         ."</div>";
                 }
-                // ---- 学生个人画像：领域与知识地图一致 ----
+                // ---- 学生个人画像：领域名与知识地图一致，雷达图沿用掌握度口径 ----
                 $kg_verdict = $kg_profile ? $kg_profile['verdict'] : null;
                 $kg_map_link = 'knowledge_graph.php';
                 if ($kg_verdict && $kg_verdict['weak']) {
                     $kg_map_link .= '?domain=' . urlencode($kg_verdict['weak']['name']);
                 }
-                $kg_has_activity = false;
+                $kg_radar = array();
                 if ($kg_profile) {
                     foreach ($kg_profile['domains'] as $kg_domain) {
-                        if (intval($kg_domain['attempted']) > 0) { $kg_has_activity = true; break; }
+                        if ($kg_domain['attempted'] === 0) continue; // 未开始的领域不画进多边形，避免顶点落在圆心
+                        $kg_radar[] = array(
+                            'name' => $kg_domain['name'],
+                            'score' => intval($kg_domain['mastery']),
+                            'attempted' => intval($kg_domain['attempted']),
+                            'accepted' => intval($kg_domain['accepted']),
+                            'total' => intval($kg_domain['problem_count']),
+                            'completion' => intval($kg_domain['completion']),
+                        );
                     }
                 }
+                $kg_weak_name = ($kg_verdict && $kg_verdict['weak']) ? $kg_verdict['weak']['name'] : '';
                 if ($kg_profile && count($kg_profile['domains'])) { ?>
                 <div class="layui-card" style="margin-top: 16px;">
                     <div class="layui-card-header kgp-head">
@@ -208,10 +221,10 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                         <?php if ($kg_is_owner) { ?><a href="<?php echo htmlentities($kg_map_link, ENT_QUOTES, 'UTF-8'); ?>">知识地图 →</a><?php } ?>
                     </div>
                     <div class="layui-card-body">
-                        <?php if (!$kg_has_activity) { ?>
+                        <?php if (!count($kg_radar)) { ?>
                             <div class="kgp-empty">
                                 <span class="big">还没有可画像的练习记录</span>
-                                做过带知识点标签的题，这里才会给出掌握度结论；同一领域积累到 3 道题后才会给出强弱结论。
+                                做过带知识点标签的题，这里才会长出能力图；同一领域积累到 3 道题后才会给出强弱结论。
                                 <?php if ($kg_is_owner) { ?><br><a class="btn" href="problemset.php">去题库练一练</a><?php } ?>
                             </div>
                         <?php } else { ?>
@@ -231,21 +244,81 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                             <?php } else { ?>
                             <p class="kgp-verdict"><span class="k">每个练过的领域都还不到 3 道题，再做一些就能看出强弱。</span></p>
                             <?php } ?>
-                        <?php } ?>
-                        <div class="kgp-bars">
-                            <?php foreach ($kg_profile['domains'] as $kg_domain) {
-                                $kg_done = intval($kg_domain['accepted']);
-                                $kg_total = intval($kg_domain['problem_count']);
-                                $kg_percent = isset($kg_domain['completion']) ? intval($kg_domain['completion']) : 0;
-                                ?>
+                            <?php if (count($kg_radar) >= 3) { ?>
+                            <div class="kgp-chart" id="kgp-radar"></div>
+                            <div class="kgp-legend">
+                                <span><i class="dot-fill"></i>掌握度</span>
+                                <span><i class="dot-ref"></i>60% 参考线</span>
+                                <span><i class="dot-none"></i>未画入 = 该领域还没开始</span>
+                            </div>
+                            <?php } else { ?>
+                            <div class="kgp-bars">
+                                <?php foreach ($kg_radar as $kg_bar) { ?>
                                 <div class="kgp-bar">
-                                    <span class="kgp-bar-name"><?php echo htmlentities($kg_domain['name'], ENT_QUOTES, 'UTF-8'); ?></span>
-                                    <span class="kgp-bar-track" aria-hidden="true"><i style="width: <?php echo $kg_percent; ?>%"></i></span>
-                                    <span class="kgp-bar-score" title="做完（已通过）<?php echo $kg_done; ?> 题 / 共 <?php echo $kg_total; ?> 题"><?php echo $kg_percent; ?>%（<?php echo $kg_done; ?>/<?php echo $kg_total; ?>）</span>
+                                    <span class="kgp-bar-name"><?php echo htmlentities($kg_bar['name'], ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <span class="kgp-bar-track"><i style="width: <?php echo intval($kg_bar['score']); ?>%"></i></span>
+                                    <span class="kgp-bar-score" title="掌握度 <?php echo intval($kg_bar['score']); ?>%；已完成 <?php echo intval($kg_bar['accepted']); ?>/<?php echo intval($kg_bar['total']); ?> 题（<?php echo intval($kg_bar['completion']); ?>%）"><?php echo intval($kg_bar['score']); ?>%</span>
                                 </div>
+                                <?php } ?>
+                            </div>
                             <?php } ?>
-                        </div>
-                        <p class="kgp-note">百分比按做完（已通过）题数 ÷ 该领域关联题总数计算，领域与知识地图保持一致。</p>
+                            <?php if (count($kg_radar) >= 3) { ?>
+                            <script>
+                            (function () {
+                                if (!window.echarts) return;
+                                var data = <?php echo json_encode(array('domains' => $kg_radar, 'weak' => $kg_weak_name), JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
+                                var domains = data.domains || [];
+                                var el = document.getElementById('kgp-radar');
+                                if (!el || !domains.length) return;
+                                var chart = echarts.init(el);
+                                chart.setOption({
+                                    animationDuration: 700,
+                                    tooltip: {
+                                        trigger: 'item',
+                                        backgroundColor: 'rgba(37,52,74,.94)',
+                                        borderWidth: 0,
+                                        textStyle: {color: '#fff', fontSize: 12},
+                                        formatter: function (p) {
+                                            if (p.seriesName !== '掌握度') return '';
+                                            return domains.map(function (d) {
+                                                return d.name + '：掌握度 ' + d.score + '% · 已完成 ' + d.accepted + '/' + d.total + '（' + d.completion + '%）';
+                                            }).join('<br>');
+                                        }
+                                    },
+                                    radar: {
+                                        center: ['50%', '50%'],
+                                        radius: '55%',
+                                        indicator: domains.map(function (d) {
+                                            return {name: d.name, max: 100, color: d.name === data.weak ? '#b4392c' : '#596a82'};
+                                        }),
+                                        axisName: {color: '#596a82', fontSize: 10.5},
+                                        splitNumber: 4,
+                                        axisLine: {lineStyle: {color: '#e6ebf3'}},
+                                        splitLine: {lineStyle: {color: '#eaeff6'}},
+                                        splitArea: {areaStyle: {color: ['#ffffff', '#fbfcfe']}}
+                                    },
+                                    series: [
+                                        {
+                                            name: '掌握度', type: 'radar', symbol: 'circle', symbolSize: 5,
+                                            lineStyle: {width: 2, color: '#245dd8'},
+                                            itemStyle: {color: '#245dd8', borderColor: '#fff', borderWidth: 1},
+                                            areaStyle: {color: 'rgba(36,93,216,.14)'},
+                                            data: [{value: domains.map(function (d) { return d.score; }), name: '掌握度'}]
+                                        },
+                                        {
+                                            name: '60% 参考线', type: 'radar', symbol: 'none', silent: true,
+                                            lineStyle: {width: 1, type: 'dashed', color: '#b9c5d6'},
+                                            itemStyle: {color: '#b9c5d6'},
+                                            areaStyle: {color: 'transparent'},
+                                            data: [{value: domains.map(function () { return 60; }), name: '60% 参考线'}]
+                                        }
+                                    ]
+                                });
+                                window.addEventListener('resize', function () { chart.resize(); });
+                            })();
+                            </script>
+                            <?php } ?>
+                        <?php } ?>
                     </div>
                 </div>
                 <?php } ?>
