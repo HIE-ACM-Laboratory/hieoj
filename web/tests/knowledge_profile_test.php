@@ -1,9 +1,10 @@
 <?php
 /**
- * 主页「知识点画像 + 为你推荐」的离线测试。
+ * 主页「学生个人画像 + 为你推荐」的离线测试。
  *
  * 这里不连数据库：用 pdo_query 桩件喂固定数据，验证聚合、强弱判定、
- * 推荐挑选和前置门槛，并确认知识地图与主页画像算出的掌握度完全一致。
+ * 推荐挑选和前置门槛，确认知识地图与主页画像的领域名称、掌握度一致，
+ * 并校验画像展示的题目完成百分比。
  */
 
 $GLOBALS['kg_current_user'] = 'alice';
@@ -97,6 +98,8 @@ function pdo_query($sql, ...$args) {
     }
     if (strpos($flat, 'SELECT p.problem_id FROM problem p WHERE') !== false) return kg_public_ids($user);
     if (strpos($flat, 'FROM solution WHERE user_id=? GROUP BY problem_id') !== false) return kg_results($user);
+    // 去重 AC 用户数的聚合查询；离线测试不关心，返回空映射即可退回 AC 提交数。
+    if (strpos($flat, 'COUNT(DISTINCT s.user_id)') !== false) return array();
     if (strpos($flat, 'FROM problem WHERE defunct') !== false) return kg_problems();
     fwrite(STDERR, "UNSTUBBED QUERY: $flat\n");
     return array();
@@ -138,10 +141,41 @@ check($basic['problem_count'], 3, '编程基础关联 3 道题');
 check($basic['attempted'], 2, '编程基础做过 2 道');
 check($basic['accepted'], 1, '编程基础通过 1 道');
 check($basic['mastery'], 50, '领域掌握度是知识点掌握度的简单平均');
+check($basic['completion'], 33, '领域百分比 = 做完（已通过）题数 ÷ 关联题总数');
 check($basic['state'], 'thin', '样本不足 3 题记为 thin');
 $dp = domain_row($alice, '动态规划');
 check($dp['mastery'], 0, '动态规划还没有通过记录');
+check($dp['completion'], 0, '没通过的领域百分比为 0');
 check(domain_row($alice, '字符串算法')['state'], 'untouched', '没做过的领域记为 untouched');
+
+// ---------- 同一道题挂在同领域两个知识点上，领域统计按 problem_id 去重 ----------
+$dedupeSummary = kg_domain_summary(
+    array(
+        'a' => array('domain' => '编程基础'),
+        'b' => array('domain' => '编程基础'),
+    ),
+    array(
+        'a' => array(
+            'problem_count' => 2, 'attempted_count' => 2, 'accepted_count' => 1, 'mastery' => 50,
+            'problems' => array(
+                array('id' => 1, 'user_status' => 'accepted'),
+                array('id' => 2, 'user_status' => 'attempted'),
+            ),
+        ),
+        'b' => array(
+            'problem_count' => 2, 'attempted_count' => 2, 'accepted_count' => 1, 'mastery' => 50,
+            'problems' => array(
+                array('id' => 2, 'user_status' => 'attempted'),
+                array('id' => 3, 'user_status' => 'unseen'),
+            ),
+        ),
+    ),
+    array('编程基础' => 2)
+);
+check($dedupeSummary[0]['problem_count'], 3, '同领域跨知识点重复的题目只算一次');
+check($dedupeSummary[0]['attempted'], 2, '重复题目的尝试状态合并后只算一次');
+check($dedupeSummary[0]['accepted'], 1, '重复题目的通过状态只算一次');
+check($dedupeSummary[0]['completion'], 33, '领域完成百分比按去重后的题目计算');
 
 check($alice['verdict']['sampled_count'], 0, '都不满 3 题时没有可判定的样本');
 check($alice['verdict']['weak'], null, '样本不足时不下强弱结论');
@@ -200,9 +234,8 @@ $candidates[] = array('id' => 9, 'title' => 'R', 'difficulty' => 'easy', 'status
 $picked = kg_rank_problems($candidates, 3);
 check(array_map(function ($r) { return $r['id']; }, $picked), array(1, 2, 9), '有再战题时保留 2 新 1 再战');
 
-// ---------- 领域顺序与短名 ----------
-check(kg_domain_short_name('动态规划'), 'DP', '雷达轴用短名');
-check(kg_domain_short_name('自定义领域'), '自定', '未知领域退化为前两个字');
+// ---------- 领域名称与顺序：与知识地图共用同一份八领域 ----------
+check(kg_domain_order(), array('编程基础', '基础算法', '数据结构', '搜索', '动态规划', '数学', '字符串算法', '进阶专题'), '画像与知识地图使用同样的八个领域原名与顺序');
 $ordered = kg_sort_domains(array(
     array('name' => '字符串算法'), array('name' => '编程基础'), array('name' => '动态规划'),
 ));

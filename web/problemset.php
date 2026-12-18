@@ -117,6 +117,28 @@ else {
 	$result = mysql_query_cache($sql);
 }
 
+// 难度星级用的“通过人数”是去重后的 AC 用户数；当前页一次聚合、交给查询缓存，
+// 避免每行单独扫 solution，也避免把重复 AC 提交当成多个人。
+$accepted_users_by_problem = array();
+if (is_array($result) && count($result)) {
+	$page_problem_ids = array();
+	foreach ($result as $row) {
+		$pid = intval($row['problem_id']);
+		if ($pid > 0) $page_problem_ids[$pid] = true;
+	}
+	if (count($page_problem_ids)) {
+		$id_list = implode(',', array_keys($page_problem_ids));
+		$user_rows = mysql_query_cache(
+			"SELECT s.problem_id,COUNT(DISTINCT s.user_id) AS users FROM solution s ".
+			"WHERE s.result=4 AND s.problem_id IN (".$id_list.") AND ".
+			oj_problem_star_contest_filter_sql('s')." GROUP BY s.problem_id"
+		);
+		foreach ((array)$user_rows as $user_row) {
+			$accepted_users_by_problem[intval($user_row['problem_id'])] = intval($user_row['users']);
+		}
+	}
+}
+
 $cnt = 0;
 $view_problemset = Array();
 $i = 0;

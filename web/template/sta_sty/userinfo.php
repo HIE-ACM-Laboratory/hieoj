@@ -26,7 +26,7 @@
                 height: 40vw;
             }
         }
-        /* ---- 知识点画像 ---- */
+        /* ---- 学生个人画像 ---- */
         .kgp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
         .kgp-head a{color:#245dd8;text-decoration:none;font-size:12px;white-space:nowrap}
         .kgp-badge{display:inline-block;background:#eef3ff;color:#245dd8;border:1px solid #d5e1fb;
@@ -35,7 +35,7 @@
         .kgp-verdict .k{color:#596a82}
         .kgp-weak{color:#b4392c;font-weight:600}
         .kgp-strong{color:#1f7a4d;font-weight:600}
-        .kgp-chart{height:290px;margin-top:0}
+        .kgp-chart{height:300px;margin-top:0}
         .kgp-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:#596a82;margin-top:0}
         .kgp-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
         .kgp-legend .dot-fill{background:#245dd8}
@@ -50,10 +50,11 @@
         .kgp-count{font-size:13px;color:#596a82;line-height:1.8;margin:4px 0}
         .kgp-count b{color:#25344a;font-size:15px;font-variant-numeric:tabular-nums}
         .kgp-bars{display:grid;gap:8px;margin-top:10px}
-        .kgp-bar{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;font-size:12px;color:#596a82}
+        .kgp-bar{display:grid;grid-template-columns:5.6em 1fr auto;gap:8px;align-items:center;font-size:12px;color:#596a82}
+        .kgp-bar-name{white-space:nowrap}
         .kgp-bar-track{height:6px;background:#eef2f8;border-radius:999px;overflow:hidden}
         .kgp-bar-track i{display:block;height:100%;background:#245dd8;border-radius:inherit}
-        .kgp-bar-score{text-align:right;font-variant-numeric:tabular-nums;color:#25344a}
+        .kgp-bar-score{text-align:right;font-variant-numeric:tabular-nums;color:#25344a;white-space:nowrap;font-size:11.5px}
         /* ---- 题目小框：尝试过 / 已通过 / 为你推荐 三个板块共用同一形态 ----
            每个小框固定 170px 基准宽度，列数由可用宽度自动决定（auto-fill），
            不再写死列数：宽屏多排、窄屏少排，题名不会再被压到只剩省略号。 */
@@ -192,7 +193,7 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                         ."</div>"
                         ."</div>";
                 }
-                // ---- 知识点画像：与知识地图共用掌握度口径 ----
+                // ---- 学生个人画像：领域名与知识地图一致，雷达图沿用掌握度口径 ----
                 $kg_verdict = $kg_profile ? $kg_profile['verdict'] : null;
                 $kg_map_link = 'knowledge_graph.php';
                 if ($kg_verdict && $kg_verdict['weak']) {
@@ -203,10 +204,12 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                     foreach ($kg_profile['domains'] as $kg_domain) {
                         if ($kg_domain['attempted'] === 0) continue; // 未开始的领域不画进多边形，避免顶点落在圆心
                         $kg_radar[] = array(
-                            'name' => $kg_domain['name'], 'short' => $kg_domain['short'],
+                            'name' => $kg_domain['name'],
                             'score' => intval($kg_domain['mastery']),
                             'attempted' => intval($kg_domain['attempted']),
+                            'accepted' => intval($kg_domain['accepted']),
                             'total' => intval($kg_domain['problem_count']),
+                            'completion' => intval($kg_domain['completion']),
                         );
                     }
                 }
@@ -214,14 +217,14 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                 if ($kg_profile && count($kg_profile['domains'])) { ?>
                 <div class="layui-card" style="margin-top: 16px;">
                     <div class="layui-card-header kgp-head">
-                        <span>知识点画像 <span class="kgp-badge" title="至少做过 3 道关联题、且掌握度达到 60% 的知识领域个数">已掌握 <?php echo intval($kg_verdict['mastered_count']); ?> / <?php echo intval($kg_verdict['domain_count']); ?> 领域</span></span>
+                        <span>学生个人画像 <span class="kgp-badge" title="至少做过 3 道关联题、且掌握度达到 60% 的知识领域个数">已掌握 <?php echo intval($kg_verdict['mastered_count']); ?> / <?php echo intval($kg_verdict['domain_count']); ?> 领域</span></span>
                         <?php if ($kg_is_owner) { ?><a href="<?php echo htmlentities($kg_map_link, ENT_QUOTES, 'UTF-8'); ?>">知识地图 →</a><?php } ?>
                     </div>
                     <div class="layui-card-body">
                         <?php if (!count($kg_radar)) { ?>
                             <div class="kgp-empty">
                                 <span class="big">还没有可画像的练习记录</span>
-                                做过带知识点标签的题，这里才会长出一张能力图；同一领域积累到 3 道题后才会给出强弱结论。
+                                做过带知识点标签的题，这里才会长出能力图；同一领域积累到 3 道题后才会给出强弱结论。
                                 <?php if ($kg_is_owner) { ?><br><a class="btn" href="problemset.php">去题库练一练</a><?php } ?>
                             </div>
                         <?php } else { ?>
@@ -252,9 +255,9 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                             <div class="kgp-bars">
                                 <?php foreach ($kg_radar as $kg_bar) { ?>
                                 <div class="kgp-bar">
-                                    <span><?php echo htmlentities($kg_bar['short'], ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <span class="kgp-bar-name"><?php echo htmlentities($kg_bar['name'], ENT_QUOTES, 'UTF-8'); ?></span>
                                     <span class="kgp-bar-track"><i style="width: <?php echo intval($kg_bar['score']); ?>%"></i></span>
-                                    <span class="kgp-bar-score"><?php echo intval($kg_bar['score']); ?>%</span>
+                                    <span class="kgp-bar-score" title="掌握度 <?php echo intval($kg_bar['score']); ?>%；已完成 <?php echo intval($kg_bar['accepted']); ?>/<?php echo intval($kg_bar['total']); ?> 题（<?php echo intval($kg_bar['completion']); ?>%）"><?php echo intval($kg_bar['score']); ?>%</span>
                                 </div>
                                 <?php } ?>
                             </div>
@@ -278,17 +281,18 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                         formatter: function (p) {
                                             if (p.seriesName !== '掌握度') return '';
                                             return domains.map(function (d) {
-                                                return d.name + '：' + d.score + '%（已做 ' + d.attempted + '/' + d.total + '）';
+                                                return d.name + '：掌握度 ' + d.score + '% · 已完成 ' + d.accepted + '/' + d.total + '（' + d.completion + '%）';
                                             }).join('<br>');
                                         }
                                     },
                                     radar: {
                                         center: ['50%', '50%'],
-                                        radius: '64%',
+                                        // 八个领域都用全名，缩小半径和字号给轴标签留出空间。
+                                        radius: '45%',
                                         indicator: domains.map(function (d) {
-                                            return {name: d.short, max: 100, color: d.name === data.weak ? '#b4392c' : '#596a82'};
+                                            return {name: d.name, max: 100, color: d.name === data.weak ? '#b4392c' : '#596a82'};
                                         }),
-                                        axisName: {color: '#596a82', fontSize: 11},
+                                        axisName: {color: '#596a82', fontSize: 10},
                                         splitNumber: 4,
                                         axisLine: {lineStyle: {color: '#e6ebf3'}},
                                         splitLine: {lineStyle: {color: '#eaeff6'}},

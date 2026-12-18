@@ -203,6 +203,10 @@
   color: #9aa8ba;
 }
 
+.difficulty-low-sample .difficulty-stars {
+  opacity: 0.65;
+}
+
 .defunct-badge {
   font-size: 0.7rem;
   padding: 2px 6px;
@@ -401,17 +405,25 @@
               
               $accepted_count = intval($row['accepted']);
               $submit_count = intval($row['submit']);
-              $stars = oj_problem_star_rating($accepted_count, $submit_count);
+              $problem_id = intval($row['problem_id']);
+              $has_accepted_users = isset($accepted_users_by_problem[$problem_id]);
+              $accepted_users = $has_accepted_users ? intval($accepted_users_by_problem[$problem_id]) : $accepted_count;
+              $stars = oj_problem_star_rating($accepted_count, $submit_count, $has_accepted_users ? $accepted_users : null);
               if ($stars === 0) {
                 $unknown_title = '提交 '.$submit_count.' 次，样本不足（至少 '.oj_problem_star_min_submissions().' 次），暂不判定难度';
                 $unknown_title = htmlspecialchars($unknown_title, ENT_QUOTES, 'UTF-8');
                 echo "<td class='center aligned'><span class='difficulty-cell difficulty-unknown' role='img' title='".$unknown_title."' aria-label='".$unknown_title."'>—</span></td>";
               } else {
+                $low_sample = oj_problem_star_is_low_sample($submit_count);
                 $rate_text = sprintf('%.1f%%', $submit_count > 0 ? 100 * $accepted_count / $submit_count : 0);
-                $star_title = '难度 '.$stars.'/5 · 通过率 '.$rate_text.'（通过 '.$accepted_count.' / 提交 '.$submit_count.'）';
+                $star_title = '难度 '.$stars.'/5 · AC 通过率 '.$rate_text
+                    .'（AC 提交 '.$accepted_count.' / 总提交 '.$submit_count.'）'
+                    .($has_accepted_users ? ' · 通过人数 '.$accepted_users : ' · 通过数 '.$accepted_count)
+                    .($low_sample ? ' · 样本较少（少于 '.oj_problem_star_reliable_submissions().' 次提交），星级仅供参考' : '');
                 $star_title = htmlspecialchars($star_title, ENT_QUOTES, 'UTF-8');
+                $cell_class = $low_sample ? 'difficulty-cell difficulty-low-sample' : 'difficulty-cell';
                 echo "<td class='center aligned'>";
-                echo "<span class='difficulty-cell' role='img' title='".$star_title."' aria-label='".$star_title."'>";
+                echo "<span class='".$cell_class."' role='img' title='".$star_title."' aria-label='".$star_title."'>";
                 echo "<span class='difficulty-stars' aria-hidden='true'><span class='on'>".str_repeat('★', $stars)."</span><span class='off'>".str_repeat('☆', 5 - $stars)."</span></span>";
                 echo "<span class='difficulty-rate' aria-hidden='true'>".$rate_text."</span>";
                 echo "</span>";

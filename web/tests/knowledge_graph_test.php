@@ -17,6 +17,10 @@ expect_equal(kg_problem_difficulty(70, 100), 'easy', 'high acceptance is easy');
 expect_equal(kg_problem_difficulty(40, 100), 'medium', 'middle acceptance is medium');
 expect_equal(kg_problem_difficulty(10, 100), 'hard', 'low acceptance is hard');
 expect_equal(kg_problem_difficulty(0, 3), 'medium', 'small samples remain medium');
+// 与题库星级同源：高提交量题目的题库星级降为 1★ 时，知识地图也判为基础。
+expect_equal(kg_problem_difficulty(1496, 6857), 'easy', 'knowledge map follows the problemset star definition');
+// 去重通过人数：同样 AC 提交数只来自 50 人时仍是困难。
+expect_equal(kg_problem_difficulty(1496, 6857, 50), 'hard', 'distinct accepted users keep a hard problem hard');
 
 $problems = array(
     array('id'=>1,'title'=>'A','difficulty'=>'easy','accepted'=>70,'submitted'=>100),
