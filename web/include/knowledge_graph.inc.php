@@ -1,5 +1,8 @@
 <?php
 
+// 难度口径与题库星级共用 problem_rating.inc.php，避免两个页面给出不同结论。
+require_once(dirname(__FILE__).'/problem_rating.inc.php');
+
 function kg_category_key($primary, $secondary) {
     $primary = trim((string)$primary);
     $secondary = trim((string)$secondary);
@@ -32,12 +35,15 @@ function kg_schema_ready() {
     return $rows !== false && intval($rows[0][0]) === 4;
 }
 
-function kg_problem_difficulty($accepted, $submitted) {
-    $submitted = intval($submitted);
-    if ($submitted < 10) return 'medium';
-    $rate = intval($accepted) / max(1, $submitted);
-    if ($rate >= 0.60) return 'easy';
-    if ($rate >= 0.30) return 'medium';
+/**
+ * 知识地图的三档难度与题库星级同源：1–2★ 基础、3–4★ 进阶、5★ 困难。
+ * 样本不足（星数为 0）时维持旧口径，按 medium 处理。
+ */
+function kg_problem_difficulty($accepted, $submitted, $acceptedUsers = null) {
+    $stars = oj_problem_star_rating($accepted, $submitted, $acceptedUsers);
+    if ($stars === 0) return 'medium';
+    if ($stars <= 2) return 'easy';
+    if ($stars <= 4) return 'medium';
     return 'hard';
 }
 
@@ -187,7 +193,7 @@ function kg_index_tags($mappingRows, $aliasRows, $nodes, $nodeIdToSlug) {
     return array('nodes' => $nodes, 'tagToNodes' => $tagToNodes, 'catalogTags' => $catalogTags);
 }
 
-function kg_index_problems($problemRows, $tagToNodes, $slugs) {
+function kg_index_problems($problemRows, $tagToNodes, $slugs, $acceptedUsers = array()) {
     $nodeProblems = array();
     foreach ($slugs as $slug) $nodeProblems[$slug] = array();
     $allObservedTags = array();
@@ -195,10 +201,14 @@ function kg_index_problems($problemRows, $tagToNodes, $slugs) {
     $blankTagProblemCount = 0;
     $unmappedProblems = array();
     foreach ((array)$problemRows as $row) {
+        $pid = intval($row['problem_id']);
         $problem = array(
-            'id' => intval($row['problem_id']), 'title' => $row['title'],
+            'id' => $pid, 'title' => $row['title'],
             'accepted' => intval($row['accepted']), 'submitted' => intval($row['submit']),
-            'difficulty' => kg_problem_difficulty($row['accepted'], $row['submit']),
+            'difficulty' => kg_problem_difficulty(
+                $row['accepted'], $row['submit'],
+                isset($acceptedUsers[$pid]) ? intval($acceptedUsers[$pid]) : null
+            ),
         );
         $problemTags = kg_split_problem_tags($row['source']);
         if (!count($problemTags)) $blankTagProblemCount++;
@@ -243,6 +253,26 @@ function kg_load_catalog_rows($useCache = false) {
     }
     if ($useCache && function_exists('cache_set')) cache_set($cacheKey, $rows, 60);
     return $rows;
+}
+
+// 每道题去重后的 AC 用户数。与题库列表共用同一口径，结果按站点缓存 5 分钟，
+// 避免知识地图/主页画像每次请求都扫一遍 solution 表。
+function kg_problem_accepted_user_counts() {
+    global $OJ_NAME;
+    $cacheKey = 'kg_problem_accepted_users_v1_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '');
+    if (function_exists('cache_get')) {
+        $cached = cache_get($cacheKey);
+        if (is_array($cached)) return $cached;
+    }
+    $rows = pdo_query(
+        "SELECT s.problem_id,COUNT(DISTINCT s.user_id) AS users FROM solution s ".
+        "WHERE s.result=4 AND ".oj_problem_star_contest_filter_sql('s')." GROUP BY s.problem_id"
+    );
+    if ($rows === false) return array();
+    $counts = array();
+    foreach ($rows as $row) $counts[intval($row['problem_id'])] = intval($row['users']);
+    if (function_exists('cache_set')) cache_set($cacheKey, $counts, 300);
+    return $counts;
 }
 
 function kg_user_results($userId) {
@@ -302,7 +332,7 @@ function kg_load_graph($userId = null) {
         $nodes[$slug]['viz'] = viz_slug_specs($slug);
     }
 
-    $probIndex = kg_index_problems($problemRows, $tagToNodes, array_keys($nodes));
+    $probIndex = kg_index_problems($problemRows, $tagToNodes, array_keys($nodes), kg_problem_accepted_user_counts());
     $nodeProblems = $probIndex['nodeProblems'];
 
     $userResults = kg_user_results($userId);
@@ -340,14 +370,23 @@ function kg_load_graph($userId = null) {
 
     $domainList = kg_sort_domains(array_values($domains));
     foreach ($domainList as &$domain) {
-        $domain['problem_count'] = 0;
+        $domainProblems = array();
+        $fallbackCount = 0;
         $domain['mastery'] = $userId ? 0 : null;
         $scores = array();
         foreach ($nodes as $node) {
             if ($node['domain'] !== $domain['name']) continue;
-            $domain['problem_count'] += $node['progress']['problem_count'];
+            if (isset($node['progress']['problems']) && is_array($node['progress']['problems'])) {
+                foreach ($node['progress']['problems'] as $problem) {
+                    $problemId = intval($problem['id']);
+                    if ($problemId > 0) $domainProblems[$problemId] = true;
+                }
+            } else {
+                $fallbackCount += intval($node['progress']['problem_count']);
+            }
             if ($userId && $node['progress']['problem_count']) $scores[] = $node['progress']['mastery'];
         }
+        $domain['problem_count'] = count($domainProblems) + $fallbackCount;
         if ($userId) $domain['mastery'] = kg_domain_mastery($scores);
     }
     unset($domain);
@@ -374,24 +413,62 @@ function kg_load_graph($userId = null) {
 
 function kg_domain_summary($nodes, $nodeProgress, $domainCounts) {
     $rows = array();
+    $domainProblems = array();
+    $fallback = array();
+    $hasDetail = array();
     foreach ($domainCounts as $name => $count) {
         $rows[$name] = array(
             'name' => $name, 'node_count' => $count,
             'problem_count' => 0, 'attempted' => 0, 'accepted' => 0, 'mastery' => 0,
             'coverage' => 0, 'completion' => 0, 'state' => 'untouched',
         );
+        $domainProblems[$name] = array();
+        $fallback[$name] = array('problem_count' => 0, 'attempted' => 0, 'accepted' => 0);
+        $hasDetail[$name] = false;
     }
     $scores = array();
     foreach ($nodes as $slug => $node) {
         $name = $node['domain'];
         if (!isset($rows[$name])) continue;
         $progress = $nodeProgress[$slug];
-        $rows[$name]['problem_count'] += intval($progress['problem_count']);
-        $rows[$name]['attempted'] += intval($progress['attempted_count']);
-        $rows[$name]['accepted'] += intval($progress['accepted_count']);
         if (intval($progress['problem_count'])) $scores[$name][] = intval($progress['mastery']);
+        if (isset($progress['problems']) && is_array($progress['problems'])) {
+            $hasDetail[$name] = true;
+            foreach ($progress['problems'] as $problem) {
+                $pid = intval($problem['id']);
+                if ($pid <= 0) continue;
+                $status = isset($problem['user_status']) ? $problem['user_status'] : 'unseen';
+                if (!isset($domainProblems[$name][$pid])) {
+                    $domainProblems[$name][$pid] = $status;
+                } elseif ($status === 'accepted') {
+                    $domainProblems[$name][$pid] = 'accepted';
+                } elseif ($status === 'attempted' && $domainProblems[$name][$pid] === 'unseen') {
+                    $domainProblems[$name][$pid] = 'attempted';
+                }
+            }
+        } else {
+            // 兼容没有逐题明细的调用方：退化为按知识点累加。
+            $fallback[$name]['problem_count'] += intval($progress['problem_count']);
+            $fallback[$name]['attempted'] += intval($progress['attempted_count']);
+            $fallback[$name]['accepted'] += intval($progress['accepted_count']);
+        }
     }
     foreach ($rows as $name => &$row) {
+        // 一道题可能同时挂在同领域的多个知识点下；领域题目数按 problem_id 去重，
+        // 否则“已完成 x/y 题”和完成百分比会把同一道题重复计算。
+        if ($hasDetail[$name]) {
+            $row['problem_count'] = count($domainProblems[$name]);
+            $row['attempted'] = 0;
+            $row['accepted'] = 0;
+            foreach ($domainProblems[$name] as $status) {
+                if ($status !== 'unseen') $row['attempted']++;
+                if ($status === 'accepted') $row['accepted']++;
+            }
+        } else {
+            $row['problem_count'] = $fallback[$name]['problem_count'];
+            $row['attempted'] = $fallback[$name]['attempted'];
+            $row['accepted'] = $fallback[$name]['accepted'];
+        }
         $row['mastery'] = kg_domain_mastery(isset($scores[$name]) ? $scores[$name] : array());
         $row['coverage'] = $row['problem_count'] > 0 ? intval(round(100 * $row['attempted'] / $row['problem_count'])) : 0;
         // 个人画像展示的题目百分比：做完（已通过）的题数 ÷ 该领域关联题总数。
@@ -564,7 +641,7 @@ function kg_student_profile($userId, $withRecommendations = true) {
     $tagIndex = kg_index_tags($mappingRows, $aliasRows, $nodes, $nodeIdToSlug);
     $nodes = $tagIndex['nodes'];
 
-    $probIndex = kg_index_problems($problemRows, $tagIndex['tagToNodes'], array_keys($nodes));
+    $probIndex = kg_index_problems($problemRows, $tagIndex['tagToNodes'], array_keys($nodes), kg_problem_accepted_user_counts());
     $userResults = kg_user_results($userId);
 
     $nodeProgress = array();

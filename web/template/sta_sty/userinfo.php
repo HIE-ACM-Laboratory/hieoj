@@ -287,11 +287,12 @@ $last_time = !empty($result[0]['time']) ? $result[0]['time'] : time();
                                     },
                                     radar: {
                                         center: ['50%', '50%'],
-                                        radius: '55%',
+                                        // 八个领域都用全名，缩小半径和字号给轴标签留出空间。
+                                        radius: '45%',
                                         indicator: domains.map(function (d) {
                                             return {name: d.name, max: 100, color: d.name === data.weak ? '#b4392c' : '#596a82'};
                                         }),
-                                        axisName: {color: '#596a82', fontSize: 10.5},
+                                        axisName: {color: '#596a82', fontSize: 10},
                                         splitNumber: 4,
                                         axisLine: {lineStyle: {color: '#e6ebf3'}},
                                         splitLine: {lineStyle: {color: '#eaeff6'}},
