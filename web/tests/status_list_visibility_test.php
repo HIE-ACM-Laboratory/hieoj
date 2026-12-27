@@ -30,4 +30,4 @@ expect_true(strpos($source, 'htmlspecialchars($oj_test_run_label') !== false, '�
 expect_true(strpos($source, '$is_running_flag') !== false, '保留比赛进行中隐藏运行信息的逻辑');
 expect_true(strpos($source, '!$__oj_logged_in') !== false, '匿名访客也能看到内存、耗时、语言和代码长度');
 
-echo "PASS: status list keeps test runs and judging details for logged-in and anonymous users\n";
+echo "PASS: status list keeps test runs for everyone and judging details for anonymous visitors\n";
