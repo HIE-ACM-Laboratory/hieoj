@@ -4,10 +4,13 @@
  *
  * problem.submit / problem.accepted 是题目表上的历史缓存字段：判题端只重算
  * accepted，submit 不会随每次提交更新，重新导入或清理提交后也不会回落。
- * 题目页、提交页和统计页都直接汇总 solution 表，保证展示口径一致。
+ * 题目页、提交页、统计页、题库列表和知识地图都直接汇总 solution 表，保证展示口径一致。
  *
- * 统计包含该题的全部提交（与 problemstatus.php 的“总提交/正确”一致）。
+ * 统计遵循站点“通过统计”口径：进行中的 contest_type & 16 比赛中的题目
+ * 不计入（与 problem_rating.inc.php 及判题端更新 problem.accepted 的过滤一致）。
  */
+
+require_once(dirname(__FILE__).'/problem_rating.inc.php');
 
 /** 没有提交记录时的默认值，避免调用方处理 null。 */
 function oj_problem_stats_empty() {
@@ -30,15 +33,18 @@ function oj_problem_stats_for_ids($problemIds) {
 
     $idList = implode(',', array_keys($ids));
     $rows = pdo_query(
-        "SELECT problem_id,COUNT(*) AS submit,".
-        "COALESCE(SUM(CASE WHEN result=4 THEN 1 ELSE 0 END),0) AS accepted,".
-        "COUNT(DISTINCT user_id) AS users,".
-        "COUNT(DISTINCT CASE WHEN result=4 THEN user_id END) AS accepted_users ".
-        "FROM solution WHERE problem_id IN (".$idList.") GROUP BY problem_id"
+        "SELECT s.problem_id,COUNT(*) AS submit,".
+        "COALESCE(SUM(CASE WHEN s.result=4 THEN 1 ELSE 0 END),0) AS accepted,".
+        "COUNT(DISTINCT s.user_id) AS users,".
+        "COUNT(DISTINCT CASE WHEN s.result=4 THEN s.user_id END) AS accepted_users ".
+        "FROM solution s WHERE s.problem_id IN (".$idList.") AND ".oj_problem_star_contest_filter_sql('s').
+        " GROUP BY s.problem_id"
     );
 
+    if (!is_array($rows)) $rows = array();
     $stats = array();
-    foreach ((array)$rows as $row) {
+    foreach ($rows as $row) {
+        if (!is_array($row)) continue;
         $problemId = intval($row['problem_id']);
         if (!isset($ids[$problemId])) continue;
         $stats[$problemId] = array(

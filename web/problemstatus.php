@@ -48,7 +48,7 @@ $view_problem[2][1]=$acuser;
 
 //for ($i=4;$i<12;$i++){
         $i=0;
-        $sql="SELECT result,count(1) FROM solution WHERE problem_id=? AND result>=4 group by result order by result";
+        $sql="SELECT s.result,count(1) FROM solution s WHERE s.problem_id=? AND s.result>=4 AND ".oj_problem_star_contest_filter_sql('s')." group by s.result order by s.result";
         $result=pdo_query( $sql, $id);
         if($result) foreach($result as $row){
 
@@ -87,8 +87,8 @@ $flag=($rrs===false||count($rrs)==0);
 // check whether the problem is ACed by user
 $AC=false;
 if (isset($OJ_AUTO_SHARE)&&$OJ_AUTO_SHARE&&isset($_SESSION[$OJ_NAME.'_'.'user_id'])){
-        $sql="SELECT 1 FROM solution where
-                        result=4 and problem_id=? and user_id=?";
+        $sql="SELECT 1 FROM solution s where
+                        s.result=4 and s.problem_id=? and s.user_id=? AND ".oj_problem_star_contest_filter_sql('s');
         $rrs=pdo_query( $sql,$id, $_SESSION[$OJ_NAME.'_'.'user_id']);
         $AC=($rrs!==false&&count($rrs)>0);
         
@@ -121,8 +121,8 @@ FROM (
            PARTITION BY user_id
            ORDER BY time,memory,code_length,in_date,solution_id
          ) best_rank
-  FROM solution
-  WHERE problem_id=? AND result=4
+  FROM solution s
+  WHERE s.problem_id=? AND s.result=4 AND ".oj_problem_star_contest_filter_sql('s')."
 ) ranked
 WHERE best_rank=1
 ORDER BY time,memory,code_length,in_date,solution_id
@@ -183,7 +183,7 @@ if(isset($_GET['id'])){
 }
 
 // 可视化：近 30 天提交趋势（走 pid 索引；页面级缓存已生效）
-$sql="SELECT UNIX_TIMESTAMP(date(in_date))*1000 md,count(1) c FROM solution WHERE problem_id=? AND in_date>NOW()-INTERVAL 30 DAY GROUP BY md ORDER BY md";
+$sql="SELECT UNIX_TIMESTAMP(date(s.in_date))*1000 md,count(1) c FROM solution s WHERE s.problem_id=? AND s.in_date>NOW()-INTERVAL 30 DAY AND ".oj_problem_star_contest_filter_sql('s')." GROUP BY md ORDER BY md";
 $result=pdo_query($sql,$id);
 $trend_data=array();
 if($result) foreach($result as $row){ $trend_data[intval($row['md'])]=intval($row['c']); }
@@ -194,7 +194,7 @@ for($i=29;$i>=0;$i--){
     $trend_series[]=array("label"=>date("m-d",$ts),"c"=>isset($trend_data[$md])?$trend_data[$md]:0);
 }
 // 可视化：提交语言分布
-$sql="SELECT language,count(1) c FROM solution WHERE problem_id=? GROUP BY language";
+$sql="SELECT s.language,count(1) c FROM solution s WHERE s.problem_id=? AND ".oj_problem_star_contest_filter_sql('s')." GROUP BY s.language";
 $result=pdo_query($sql,$id);
 $lang_data=array();
 if($result) foreach($result as $row){

@@ -2,6 +2,7 @@
 
 // 难度口径与题库星级共用 problem_rating.inc.php，避免两个页面给出不同结论。
 require_once(dirname(__FILE__).'/problem_rating.inc.php');
+require_once(dirname(__FILE__).'/problem_stats.inc.php');
 
 function kg_category_key($primary, $secondary) {
     $primary = trim((string)$primary);
@@ -241,11 +242,22 @@ function kg_load_catalog_rows($useCache = false) {
         $cached = cache_get($cacheKey);
         if (is_array($cached) && count($cached) === 4) return $cached;
     }
+    $problemRows = pdo_query("SELECT problem_id,title,source,submit,accepted FROM problem WHERE defunct='N' ORDER BY problem_id");
+    if (is_array($problemRows)) {
+        $problemStats = kg_problem_stats_map();
+        foreach ($problemRows as &$problemRow) {
+            $pid = intval($problemRow['problem_id']);
+            if (!isset($problemStats[$pid])) continue;
+            $problemRow['submit'] = $problemStats[$pid]['submit'];
+            $problemRow['accepted'] = $problemStats[$pid]['accepted'];
+        }
+        unset($problemRow);
+    }
     $rows = array(
         pdo_query("SELECT id,slug,name,domain,description,sort_order FROM knowledge_node WHERE status=1 ORDER BY domain,sort_order,id"),
         pdo_query("SELECT m.node_id,c.id category_id,c.`content-1`,c.`content-2` FROM knowledge_node_category m JOIN category c ON c.id=m.category_id AND c.status=0 JOIN knowledge_node n ON n.id=m.node_id AND n.status=1 ORDER BY m.node_id,c.priority,c.id"),
         pdo_query("SELECT a.node_id,a.tag_text FROM knowledge_node_tag_alias a JOIN knowledge_node n ON n.id=a.node_id AND n.status=1 ORDER BY a.tag_text,a.node_id"),
-        pdo_query("SELECT problem_id,title,source,submit,accepted FROM problem WHERE defunct='N' ORDER BY problem_id"),
+        $problemRows,
     );
     // 只要有一条读失败就不写缓存，避免把一次数据库抖动固定 60 秒。
     foreach ($rows as $row) {
@@ -255,23 +267,39 @@ function kg_load_catalog_rows($useCache = false) {
     return $rows;
 }
 
-// 每道题去重后的 AC 用户数。与题库列表共用同一口径，结果按站点缓存 5 分钟，
-// 避免知识地图/主页画像每次请求都扫一遍 solution 表。
-function kg_problem_accepted_user_counts() {
+// 所有题目的实时提交统计（含去重 AC 用户数）。与题目页、题库列表共用同一口径，
+// 按站点缓存 5 分钟，避免知识地图/主页画像每次请求都扫一遍 solution 表。
+function kg_problem_stats_map() {
+    static $memo = null;
+    if ($memo !== null) return $memo;
     global $OJ_NAME;
-    $cacheKey = 'kg_problem_accepted_users_v1_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '');
+    $cacheKey = 'kg_problem_stats_v1_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '');
     if (function_exists('cache_get')) {
         $cached = cache_get($cacheKey);
-        if (is_array($cached)) return $cached;
+        if (is_array($cached)) {
+            $memo = $cached;
+            return $memo;
+        }
     }
-    $rows = pdo_query(
-        "SELECT s.problem_id,COUNT(DISTINCT s.user_id) AS users FROM solution s ".
-        "WHERE s.result=4 AND ".oj_problem_star_contest_filter_sql('s')." GROUP BY s.problem_id"
-    );
-    if ($rows === false) return array();
+    $problemRows = pdo_query("SELECT problem_id FROM problem WHERE defunct='N'");
+    if (!is_array($problemRows)) return array();
+    $ids = array();
+    foreach ($problemRows as $row) {
+        $pid = intval($row['problem_id']);
+        if ($pid > 0) $ids[$pid] = true;
+    }
+    $stats = oj_problem_stats_for_ids(array_keys($ids));
+    if (function_exists('cache_set')) cache_set($cacheKey, $stats, 300);
+    $memo = $stats;
+    return $memo;
+}
+
+// 每道题去重后的 AC 用户数；数据来自 kg_problem_stats_map()，与题库列表同口径。
+function kg_problem_accepted_user_counts() {
     $counts = array();
-    foreach ($rows as $row) $counts[intval($row['problem_id'])] = intval($row['users']);
-    if (function_exists('cache_set')) cache_set($cacheKey, $counts, 300);
+    foreach (kg_problem_stats_map() as $problemId => $stats) {
+        $counts[intval($problemId)] = intval($stats['accepted_users']);
+    }
     return $counts;
 }
 
