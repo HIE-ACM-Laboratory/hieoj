@@ -246,6 +246,18 @@ if ($editorial_prompt_sid && $__oj_logged_in && !isset($OJ_ON_SITE_CONTEST_ID) &
         }
     }
 }
+// 性能优化：预取本页涉及的比赛结束时间，避免每行一次 is_running() 查询
+$contest_times=array();
+$now_ts=time();
+if($rows_cnt>0){
+    $cids=array();
+    foreach($result as $row){ $c=intval($row['contest_id']); if($c>0) $cids[$c]=1; }
+    if(!empty($cids)){
+        $cid_list=implode(",", array_keys($cids));
+        $ct=pdo_query("SELECT contest_id, end_time FROM contest WHERE contest_id IN ($cid_list)");
+        foreach($ct as $crow){ $contest_times[$crow['contest_id']]=strtotime($crow['end_time']); }
+    }
+}
 $top=$bottom=-1;
 $cnt=0;
 if ($start_first){
@@ -272,9 +284,15 @@ for ($i=0;$i<$rows_cnt;$i++){
 
     if ($top==-1) $top=$row['solution_id'];
     $bottom=$row['solution_id'];
-    // 状态列表对所有访客展示内存、耗时、语言和代码长度，不再按比赛进行中隐藏；
-    // 源码链接仍由下方按本人/源码查看员权限控制。
-    $flag = true;
+    $cid_row=intval($row['contest_id']);
+    $is_running_flag=($cid_row>0&&isset($contest_times[$cid_row]))?($contest_times[$cid_row]>$now_ts):false;
+    // 匿名访客按与管理员/本人一致的口径展示内存、耗时、语言和代码长度；
+    // 已登录的非特权用户查看比赛进行中的他人提交时仍保持原有隐藏逻辑。
+    $flag=(!$is_running_flag) ||
+        isset($_SESSION[$OJ_NAME.'_'.'source_browser']) ||
+        isset($_SESSION[$OJ_NAME.'_'.'administrator']) ||
+        (isset($_SESSION[$OJ_NAME.'_'.'user_id'])&&!strcmp($row['user_id'],$_SESSION[$OJ_NAME.'_'.'user_id'])) ||
+        !$__oj_logged_in;
 
     $cnt=1-$cnt;
 
@@ -316,16 +334,17 @@ for ($i=0;$i<$rows_cnt;$i++){
         $view_status[$i][3]= "<div class=center>".intval($row['problem_id'])."</div>";
     }
 
-    if ($row['contest_id']>0) {
+    if (intval($row['problem_id']) <= 0) {
+        // 测试运行（包括比赛内测试运行 problem_id=0）没有可跳转的题目，统一展示标记。
+        $view_status[$i][4]= "<div class=center>".htmlspecialchars($oj_test_run_label, ENT_QUOTES, 'UTF-8')."</div>";
+    }else if ($row['contest_id']>0) {
         $view_status[$i][4]= "<div class=center><a href='problem.php?cid=".$row['contest_id']."&pid=".$row['num']."'>";
 
         $view_status[$i][4].= $oj_title;
 
         $view_status[$i][4].="</div></a>";
-    }else if (intval($row['problem_id']) > 0) {
-        $view_status[$i][4]= "<div class=center><a href='problem.php?id=".$row['problem_id'].htmlspecialchars($statusAdventureQuery,ENT_QUOTES,'UTF-8')."'>".$oj_title."</a></div>";
     }else{
-        $view_status[$i][4]= "<div class=center>".htmlspecialchars($oj_test_run_label, ENT_QUOTES, 'UTF-8')."</div>";
+        $view_status[$i][4]= "<div class=center><a href='problem.php?id=".$row['problem_id'].htmlspecialchars($statusAdventureQuery,ENT_QUOTES,'UTF-8')."'>".$oj_title."</a></div>";
     }
     switch($row['result']){
         case 4:

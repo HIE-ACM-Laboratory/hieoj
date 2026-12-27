@@ -237,10 +237,10 @@ docker compose up -d --no-deps --build --wait web
 docker compose exec -T web php /home/judge/src/web/tests/knowledge_graph_test.php
 docker compose exec -T web php /home/judge/src/web/tests/knowledge_profile_test.php
 docker compose exec -T web php /home/judge/src/web/tests/problem_rating_test.php
-docker compose exec -T web php /home/judge/src/web/tests/status_list_visibility_test.php
 docker compose exec -T web php /home/judge/src/web/tests/news_filter_test.php
 docker compose exec -T web php /home/judge/src/web/tests/registration_approval_test.php
 docker compose exec -T -u www-data web php /home/judge/src/web/tests/adventure_test.php
+docker compose exec -T web php /home/judge/src/web/tests/status_list_visibility_test.php
 # 将路径替换为本次修改的 PHP 文件
 docker compose exec -T web php -l /home/judge/src/web/submit.php
 git diff --check
