@@ -246,18 +246,6 @@ if ($editorial_prompt_sid && $__oj_logged_in && !isset($OJ_ON_SITE_CONTEST_ID) &
         }
     }
 }
-// 性能优化：预取本页涉及的比赛结束时间，避免每行一次 is_running() 查询
-$contest_times=array();
-$now_ts=time();
-if($rows_cnt>0){
-    $cids=array();
-    foreach($result as $row){ $c=intval($row['contest_id']); if($c>0) $cids[$c]=1; }
-    if(!empty($cids)){
-        $cid_list=implode(",", array_keys($cids));
-        $ct=pdo_query("SELECT contest_id, end_time FROM contest WHERE contest_id IN ($cid_list)");
-        foreach($ct as $crow){ $contest_times[$crow['contest_id']]=strtotime($crow['end_time']); }
-    }
-}
 $top=$bottom=-1;
 $cnt=0;
 if ($start_first){
@@ -284,12 +272,9 @@ for ($i=0;$i<$rows_cnt;$i++){
 
     if ($top==-1) $top=$row['solution_id'];
     $bottom=$row['solution_id'];
-    $cid_row=intval($row['contest_id']);
-    $is_running_flag=($cid_row>0&&isset($contest_times[$cid_row]))?($contest_times[$cid_row]>$now_ts):false;
-    $flag=(!$is_running_flag) ||
-        isset($_SESSION[$OJ_NAME.'_'.'source_browser']) ||
-        isset($_SESSION[$OJ_NAME.'_'.'administrator']) ||
-        (isset($_SESSION[$OJ_NAME.'_'.'user_id'])&&!strcmp($row['user_id'],$_SESSION[$OJ_NAME.'_'.'user_id']));
+    // 状态列表对所有访客展示内存、耗时、语言和代码长度，不再按比赛进行中隐藏；
+    // 源码链接仍由下方按本人/源码查看员权限控制。
+    $flag = true;
 
     $cnt=1-$cnt;
 
