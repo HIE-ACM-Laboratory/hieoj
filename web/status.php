@@ -26,6 +26,7 @@ if(isset($OJ_LANG)){
     require_once("./lang/$OJ_LANG.php");
 }
 require_once("./include/const.inc.php");
+$oj_test_run_label = isset($MSG_TR) && $MSG_TR !== '' ? $MSG_TR : 'Test Run';
 
 if($OJ_TEMPLATE!="classic")
     $judge_color=Array(
@@ -57,7 +58,9 @@ if($OJ_TEMPLATE!="classic")
 $str2=$statusAdventureQuery;
 $lock=false;
 $lock_time=date("Y-m-d H:i:s",time());
-$sql="WHERE solution.problem_id>0 ";
+// 状态列表对登录和未登录用户展示同一批提交；题号为 0 的测试运行也保留，
+// 否则最新提交里会缺少测试运行记录，看起来像“最新提交看不到”。
+$sql="WHERE 1 ";
 
 // ============================================================
 // 反枚举（2026-09-10，详见 /opt/hnieoj-docker/README-operations.md）
@@ -103,16 +106,8 @@ if (isset($_GET['cid'])){
     //require_once("contest-header.php");
 }else{
     //require_once("oj-header.php");
-    if(isset($_SESSION[$OJ_NAME.'_'.'administrator'])
-        ||isset($_SESSION[$OJ_NAME.'_'.'source_browser'])
-        ||(isset($_SESSION[$OJ_NAME.'_'.'user_id'])
-            &&(isset($_GET['user_id'])&&$_GET['user_id']==$_SESSION[$OJ_NAME.'_'.'user_id']))
-    ){
-        if ($_SESSION[$OJ_NAME.'_'.'user_id']!="guest")
-            $sql="WHERE 1 ";
-    }else{
-        $sql="WHERE solution.problem_id>0 ";
-    }
+    // 匿名访客与登录用户读取相同的状态列表（不再过滤 problem_id=0 的测试运行）。
+    $sql="WHERE 1 ";
 }
 $start_first=true;
 $order_str=" ORDER BY `solution_id` DESC ";
@@ -329,8 +324,11 @@ for ($i=0;$i<$rows_cnt;$i++){
             $view_status[$i][3].= $row['problem_id'];
         }
         $view_status[$i][3].="</div></a>";
-    }else{
+    }else if (intval($row['problem_id']) > 0) {
         $view_status[$i][3]= "<div class=center><a href='problem.php?id=".$row['problem_id'].htmlspecialchars($statusAdventureQuery,ENT_QUOTES,'UTF-8')."'>".$row['problem_id']."</a></div>";
+    }else{
+        // 测试运行（problem_id=0）没有题目可跳转，直接展示标记。
+        $view_status[$i][3]= "<div class=center>".intval($row['problem_id'])."</div>";
     }
 
     if ($row['contest_id']>0) {
@@ -339,8 +337,10 @@ for ($i=0;$i<$rows_cnt;$i++){
         $view_status[$i][4].= $oj_title;
 
         $view_status[$i][4].="</div></a>";
-    }else{
+    }else if (intval($row['problem_id']) > 0) {
         $view_status[$i][4]= "<div class=center><a href='problem.php?id=".$row['problem_id'].htmlspecialchars($statusAdventureQuery,ENT_QUOTES,'UTF-8')."'>".$oj_title."</a></div>";
+    }else{
+        $view_status[$i][4]= "<div class=center>".htmlspecialchars($oj_test_run_label, ENT_QUOTES, 'UTF-8')."</div>";
     }
     switch($row['result']){
         case 4:
