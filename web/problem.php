@@ -7,6 +7,7 @@ require_once('./include/db_info.inc.php');
 require_once('./include/bbcode.php');
 require_once('./include/const.inc.php');
 require_once('./include/my_func.inc.php');
+require_once('./include/problem_stats.inc.php');
 require_once('./include/setlang.php');
 if (isset($OJ_LANG)) {
     require_once("./lang/$OJ_LANG.php");
@@ -143,6 +144,10 @@ if (count($result) != 1) {
 } else {
     $row = $result[0];
     $view_title = $row['title'];
+    // 提交/通过数按 solution 实时汇总，与统计页保持一致，不读取题表的历史缓存字段。
+    $problem_stats = oj_problem_stats($id);
+    $row['submit'] = $problem_stats['submit'];
+    $row['accepted'] = $problem_stats['accepted'];
 }
 $flag = false;
 if (isset($OJ_NOIP_KEYWORD) && $OJ_NOIP_KEYWORD) {

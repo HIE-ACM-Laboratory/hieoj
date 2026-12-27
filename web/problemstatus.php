@@ -6,6 +6,7 @@ $cache_time=30;
         require_once('./include/setlang.php');
         $view_title= "Welcome To Online Judge";
 require_once("./include/const.inc.php");
+require_once("./include/problem_stats.inc.php");
 
 if(!isset($_GET['id'])){
         http_response_code(404);
@@ -30,33 +31,19 @@ else $page=0;
 <?php
 $view_problem=array();
 
-// total submit
-$sql="SELECT count(*) FROM solution WHERE problem_id=?";
-$result=pdo_query($sql,$id) ;
-$row=$result[0];
+// 提交/通过统计直接汇总 solution，与题目页共用同一口径。
+$problem_stats = oj_problem_stats($id);
 $view_problem[0][0]=$MSG_SUBMIT;
-$view_problem[0][1]=$row[0];
-$total=intval($row[0]);
-
-
-// total users
-$sql="SELECT count(DISTINCT user_id) FROM solution WHERE problem_id=?";
-$result=pdo_query( $sql,$id);
-$row=$result[0];
+$view_problem[0][1]=$problem_stats['submit'];
+$total=$problem_stats['submit'];
 
 $view_problem[1][0]="$MSG_USER($MSG_SUBMIT)";
-$view_problem[1][1]=$row[0];
-$total_users=$row[0];
+$view_problem[1][1]=$problem_stats['users'];
+$total_users=$problem_stats['users'];
 
-
-// ac users
-$sql="SELECT count(DISTINCT user_id) FROM solution WHERE problem_id=? AND result='4'";
-$result=pdo_query( $sql,$id);
- $row=$result[0];
-$acuser=intval($row[0]);
-
+$acuser=$problem_stats['accepted_users'];
 $view_problem[2][0]="$MSG_USER($MSG_SOVLED)";
-$view_problem[2][1]=$row[0];
+$view_problem[2][1]=$acuser;
 
 
 //for ($i=4;$i<12;$i++){
