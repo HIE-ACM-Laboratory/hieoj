@@ -15,6 +15,19 @@ docker compose exec -T db sh -c 'MYSQL_PWD="$(cat /run/oj-secrets/root-password)
 
 扩列需要复制提交表，执行期间提交和判题结果写入可能短暂等待。确认 `solution.num` 为 `INT` 后发布 Web，检查旧题号链接和 `P63` 之后的题目及提交记录。Web 回滚可以继续使用扩列后的数据库。
 
+## 现有卷升级：比赛旧统计字段（contest_type / subnet / user_id）
+
+统一部署的 `contest` 表来自旧生产结构，没有 `contest_type`、`subnet`、`user_id`。题目难度与统计过滤、判题端更新 `problem.accepted` / `users.solved` / `users.submit` 的 SQL 会引用 `contest_type`；缺列时这些查询会报 `Unknown column 'contest_type'`，导致题目统计快照失败并显示为 0。部分旧比赛检查还会读取 `subnet` / `user_id`。
+
+全新数据库已由 `schema.sql` 创建这些列；已有数据卷不会因重建或重启容器自动加列。先备份，再执行可重复的聚焦迁移：
+
+```bash
+docker compose exec -T db sh -c 'MYSQL_PWD="$(cat /run/oj-secrets/root-password)" mariadb -uroot jol' < docker/db/contest-legacy-columns.sql
+docker compose exec -T db sh -c 'MYSQL_PWD="$(cat /run/oj-secrets/root-password)" mariadb -uroot jol -e "SHOW COLUMNS FROM contest"'
+```
+
+迁移只添加缺失列，不修改现有比赛数据；`contest_type` 默认值 `0`，当前比赛不会被旧版 `contest_type & 16` 规则排除。无需重建或重启 db/web 容器；已经手工补过 `contest_type` 的库会跳过该列。
+
 ## 现有卷升级：今日冒险金币（adventure_reward）
 
 `coin_ledger.kind` 的旧 enum 不含 `adventure_reward`。只重建镜像或重启容器**不会**升级已有数据卷：

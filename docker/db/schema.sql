@@ -113,6 +113,9 @@ CREATE TABLE `contest` (
   `password` char(16) NOT NULL DEFAULT '',
   `IPprivate` int(10) DEFAULT 0,
   `team` int(11) DEFAULT 0,
+  `contest_type` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `subnet` varchar(255) NOT NULL DEFAULT '',
+  `user_id` varchar(48) NOT NULL DEFAULT 'admin',
   PRIMARY KEY (`contest_id`) USING BTREE
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
