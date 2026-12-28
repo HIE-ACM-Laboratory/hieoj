@@ -2,6 +2,7 @@
 
 // 难度口径与题库星级共用 problem_rating.inc.php，避免两个页面给出不同结论。
 require_once(dirname(__FILE__).'/problem_rating.inc.php');
+require_once(dirname(__FILE__).'/problem_stats.inc.php');
 
 function kg_category_key($primary, $secondary) {
     $primary = trim((string)$primary);
@@ -234,44 +235,53 @@ function kg_index_problems($problemRows, $tagToNodes, $slugs, $acceptedUsers = a
 // 四张表的原始行。知识点目录和题目清单整站共用，主页画像每个访客都会读一次，
 // 所以允许按需缓存（知识地图/管理页仍然每次读最新数据，方便改完标签立刻生效）。
 function kg_load_catalog_rows($useCache = false) {
-    // 缓存键带上站点名和域名，和页缓存一样避免同机多站点互相污染。
+    // 缓存键带上站点名、域名和当前统计桶，保证题目难度与全站题目统计同快照。
     global $OJ_NAME;
-    $cacheKey = 'kg_catalog_v1_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '');
+    $cacheKey = 'kg_catalog_v2_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '').'_'.oj_problem_stats_cache_bucket();
     if ($useCache && function_exists('cache_get')) {
         $cached = cache_get($cacheKey);
         if (is_array($cached) && count($cached) === 4) return $cached;
+    }
+    $problemRows = pdo_query("SELECT problem_id,title,source,submit,accepted FROM problem WHERE defunct='N' ORDER BY problem_id");
+    if (is_array($problemRows)) {
+        $problemStats = kg_problem_stats_map();
+        foreach ($problemRows as &$problemRow) {
+            $pid = intval($problemRow['problem_id']);
+            if (!isset($problemStats[$pid])) continue;
+            $problemRow['submit'] = $problemStats[$pid]['submit'];
+            $problemRow['accepted'] = $problemStats[$pid]['accepted'];
+        }
+        unset($problemRow);
     }
     $rows = array(
         pdo_query("SELECT id,slug,name,domain,description,sort_order FROM knowledge_node WHERE status=1 ORDER BY domain,sort_order,id"),
         pdo_query("SELECT m.node_id,c.id category_id,c.`content-1`,c.`content-2` FROM knowledge_node_category m JOIN category c ON c.id=m.category_id AND c.status=0 JOIN knowledge_node n ON n.id=m.node_id AND n.status=1 ORDER BY m.node_id,c.priority,c.id"),
         pdo_query("SELECT a.node_id,a.tag_text FROM knowledge_node_tag_alias a JOIN knowledge_node n ON n.id=a.node_id AND n.status=1 ORDER BY a.tag_text,a.node_id"),
-        pdo_query("SELECT problem_id,title,source,submit,accepted FROM problem WHERE defunct='N' ORDER BY problem_id"),
+        $problemRows,
     );
-    // 只要有一条读失败就不写缓存，避免把一次数据库抖动固定 60 秒。
+    // 只要有一条读失败就不写缓存，避免把一次数据库抖动固定一个统计桶。
     foreach ($rows as $row) {
         if ($row === false) return $rows;
     }
-    if ($useCache && function_exists('cache_set')) cache_set($cacheKey, $rows, 60);
+    if ($useCache && function_exists('cache_set') && empty($GLOBALS['OJ_PROBLEM_STATS_SNAPSHOT_FAILED'])) {
+        cache_set($cacheKey, $rows, oj_problem_stats_cache_ttl());
+    }
     return $rows;
 }
 
-// 每道题去重后的 AC 用户数。与题库列表共用同一口径，结果按站点缓存 5 分钟，
-// 避免知识地图/主页画像每次请求都扫一遍 solution 表。
+// 所有题目的实时提交统计（含去重 AC 用户数）。与所有页面共用 problem_stats
+// 的统一快照，不再保留独立的 5 分钟缓存，避免知识地图与题目页数字不同步。
+function kg_problem_stats_map() {
+    $stats = oj_problem_stats_snapshot();
+    return is_array($stats) ? $stats : array();
+}
+
+// 每道题去重后的 AC 用户数；数据来自 kg_problem_stats_map()，与题库列表同口径。
 function kg_problem_accepted_user_counts() {
-    global $OJ_NAME;
-    $cacheKey = 'kg_problem_accepted_users_v1_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '');
-    if (function_exists('cache_get')) {
-        $cached = cache_get($cacheKey);
-        if (is_array($cached)) return $cached;
-    }
-    $rows = pdo_query(
-        "SELECT s.problem_id,COUNT(DISTINCT s.user_id) AS users FROM solution s ".
-        "WHERE s.result=4 AND ".oj_problem_star_contest_filter_sql('s')." GROUP BY s.problem_id"
-    );
-    if ($rows === false) return array();
     $counts = array();
-    foreach ($rows as $row) $counts[intval($row['problem_id'])] = intval($row['users']);
-    if (function_exists('cache_set')) cache_set($cacheKey, $counts, 300);
+    foreach (kg_problem_stats_map() as $problemId => $stats) {
+        $counts[intval($problemId)] = intval($stats['accepted_users']);
+    }
     return $counts;
 }
 

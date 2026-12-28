@@ -10,6 +10,15 @@
 $GLOBALS['kg_current_user'] = 'alice';
 $GLOBALS['kg_query_log'] = array();
 
+// 离线测试不读写真实的 APCu/文件缓存。
+function cache_get($key) {
+    return false;
+}
+
+function cache_set($key, $value, $ttl = 0) {
+    return true;
+}
+
 function kg_nodes() {
     return array(
         array('id' => 1, 'slug' => 'basic-io', 'name' => '输入输出', 'domain' => '编程基础', 'description' => '', 'sort_order' => 10),
@@ -98,8 +107,25 @@ function pdo_query($sql, ...$args) {
     }
     if (strpos($flat, 'SELECT p.problem_id FROM problem p WHERE') !== false) return kg_public_ids($user);
     if (strpos($flat, 'FROM solution WHERE user_id=? GROUP BY problem_id') !== false) return kg_results($user);
-    // 去重 AC 用户数的聚合查询；离线测试不关心，返回空映射即可退回 AC 提交数。
-    if (strpos($flat, 'COUNT(DISTINCT s.user_id)') !== false) return array();
+    // 题目实时统计快照：返回与题目夹具一致的提交/通过数据，避免把成功读取误当成无数据。
+    if (strpos($flat, 'SELECT problem_id FROM problem') === 0) {
+        $ids = array();
+        foreach (kg_problems() as $problem) $ids[] = array('problem_id' => $problem['problem_id']);
+        return $ids;
+    }
+    if (strpos($flat, 'FROM solution s WHERE s.problem_id>0') !== false) {
+        $rows = array();
+        foreach (kg_problems() as $problem) {
+            $rows[] = array(
+                'problem_id' => $problem['problem_id'],
+                'submit' => $problem['submit'],
+                'accepted' => $problem['accepted'],
+                'users' => $problem['submit'],
+                'accepted_users' => $problem['accepted'],
+            );
+        }
+        return $rows;
+    }
     if (strpos($flat, 'FROM problem WHERE defunct') !== false) return kg_problems();
     fwrite(STDERR, "UNSTUBBED QUERY: $flat\n");
     return array();

@@ -2,6 +2,7 @@
     require_once('./include/db_info.inc.php');
     require_once('./include/const.inc.php');
     require_once('./include/memcache.php');
+    require_once('./include/problem_stats.inc.php');
 	require_once('./include/setlang.php');
 	$view_title=$MSG_SUBMIT;
  if (!isset($_SESSION[$OJ_NAME.'_'.'user_id'])){
@@ -112,6 +113,12 @@ if(isset($problem_id) && $problem_id>0){
 	$sql="SELECT title,time_limit,memory_limit,submit,accepted,source FROM `problem` WHERE `problem_id`=?";
 	$res=pdo_query($sql,$problem_id);
 	if(!empty($res)) $view_pmeta=$res[0];
+	// 与题目页、统计页共用实时汇总，忽略题表中的历史缓存值。
+	$problem_stats = oj_problem_stats($problem_id);
+	if (is_array($problem_stats)) {
+		$view_pmeta['submit'] = $problem_stats['submit'];
+		$view_pmeta['accepted'] = $problem_stats['accepted'];
+	}
 }
 /////////////////////////Template
 require("template/".$OJ_TEMPLATE."/submitpage.php");

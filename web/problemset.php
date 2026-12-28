@@ -8,6 +8,7 @@ require_once('./include/const.inc.php');
 require_once('./include/memcache.php');
 require_once('./include/setlang.php');
 require_once('./include/problem_rating.inc.php');
+require_once('./include/problem_stats.inc.php');
 
 $view_title = "Problem Set";
 
@@ -117,8 +118,8 @@ else {
 	$result = mysql_query_cache($sql);
 }
 
-// 难度星级用的“通过人数”是去重后的 AC 用户数；当前页一次聚合、交给查询缓存，
-// 避免每行单独扫 solution，也避免把重复 AC 提交当成多个人。
+// 题目计数和难度星级共用 problem_stats 的实时汇总（已按站点统计口径过滤），
+// 当前页只做一次批量查询，避免使用 problem 表上可能过期的 submit/accepted。
 $accepted_users_by_problem = array();
 if (is_array($result) && count($result)) {
 	$page_problem_ids = array();
@@ -127,14 +128,18 @@ if (is_array($result) && count($result)) {
 		if ($pid > 0) $page_problem_ids[$pid] = true;
 	}
 	if (count($page_problem_ids)) {
-		$id_list = implode(',', array_keys($page_problem_ids));
-		$user_rows = mysql_query_cache(
-			"SELECT s.problem_id,COUNT(DISTINCT s.user_id) AS users FROM solution s ".
-			"WHERE s.result=4 AND s.problem_id IN (".$id_list.") AND ".
-			oj_problem_star_contest_filter_sql('s')." GROUP BY s.problem_id"
-		);
-		foreach ((array)$user_rows as $user_row) {
-			$accepted_users_by_problem[intval($user_row['problem_id'])] = intval($user_row['users']);
+		// 题目统计统一走 problem_stats 的共享快照缓存。
+		$page_stats = oj_problem_stats_for_ids(array_keys($page_problem_ids));
+		// 聚合失败时保留题表字段作为降级展示，不让整页变成 0。
+		if ($page_stats !== false) {
+			foreach ($result as &$row) {
+				$pid = intval($row['problem_id']);
+				if (!isset($page_stats[$pid])) continue;
+				$row['submit'] = $page_stats[$pid]['submit'];
+				$row['accepted'] = $page_stats[$pid]['accepted'];
+				$accepted_users_by_problem[$pid] = $page_stats[$pid]['accepted_users'];
+			}
+			unset($row);
 		}
 	}
 }

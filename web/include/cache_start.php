@@ -48,27 +48,42 @@
                 }
                 $sid.=$session_lang;
 
-                $sid=md5($sid);
-                $file = page_cache_dir().DIRECTORY_SEPARATOR."cache_$sid.html";
+                $pstats_bucket = null;
+                if (!empty($OJ_CACHE_ALIGN_PROBLEM_STATS) && function_exists('oj_problem_stats_cache_bucket')) {
+                        $pstats_bucket = oj_problem_stats_cache_bucket();
+                }
 
-                if(!empty($OJ_MEMCACHE)){ // db_info 未加载时避免未定义告警
+                $sid=md5($sid);
+                $pstats_suffix = $pstats_bucket !== null ? '.pstats2' : '';
+                $file = page_cache_dir().DIRECTORY_SEPARATOR."cache_$sid$pstats_suffix.html";
+                $cache_store_key = $file;
+                if ($pstats_bucket !== null && !empty($OJ_MEMCACHE)) {
+                        $cache_store_key .= '.bucket'.$pstats_bucket;
+                }
+
+                if(!empty($OJ_MEMCACHE) && $cache_time > 0){ // db_info 未加载时避免未定义告警
                         $mem = new Memcache;
                         if($OJ_SAE)
                                 $mem=memcache_init();
                         else{
                                 $mem->connect($OJ_MEMSERVER,  $OJ_MEMPORT);
                         }
-                        $content=$mem->get($file);
+                        $content=$mem->get($cache_store_key);
                         if($content){
                                  echo $content;
                                  exit();
                         }
-                }else{
+                }else if(empty($OJ_MEMCACHE)){
                         if (file_exists ( $file ))
                                 $last = filemtime ( $file );
                         else
                                 $last =0;
                         $use_cache=(time () - $last < $cache_time);
+                        // 页面缓存不能跨统计桶复用，否则同一份统计会在不同页面显示成旧值。
+                        if ($pstats_bucket !== null && $last > 0) {
+                                $stats_ttl = max(1, intval(oj_problem_stats_cache_ttl()));
+                                if (intdiv($last, $stats_ttl) !== $pstats_bucket) $use_cache = false;
+                        }
 
                 }
                 if ($use_cache) {

@@ -94,4 +94,26 @@ if (!function_exists('cache_get')) {
         }
     }
 }
+
+if (!function_exists('oj_problem_stats_cache_ttl')) {
+    /**
+     * 题目统计缓存桶宽度（秒）。所有展示题目统计的页面必须共用同一个桶，
+     * 同一时刻读取同一份统计快照，不能各自设置 TTL。
+     */
+    function oj_problem_stats_cache_ttl() {
+        return 60;
+    }
+}
+
+if (!function_exists('oj_problem_stats_cache_bucket')) {
+    /** 当前请求所在的统计缓存桶；同一请求内固定，避免跨桶边界读到两份数据。 */
+    function oj_problem_stats_cache_bucket() {
+        static $bucket = null;
+        if ($bucket === null) {
+            $ttl = max(1, intval(oj_problem_stats_cache_ttl()));
+            $bucket = intdiv(time(), $ttl);
+        }
+        return $bucket;
+    }
+}
 ?>

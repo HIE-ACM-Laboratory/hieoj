@@ -1,11 +1,13 @@
 <?php
 $cache_time=30;
         $OJ_CACHE_SHARE=false;
+        $OJ_CACHE_ALIGN_PROBLEM_STATS = true;
         require_once('./include/cache_start.php');
     require_once('./include/db_info.inc.php');
         require_once('./include/setlang.php');
         $view_title= "Welcome To Online Judge";
 require_once("./include/const.inc.php");
+require_once("./include/problem_stats.inc.php");
 
 if(!isset($_GET['id'])){
         http_response_code(404);
@@ -30,38 +32,25 @@ else $page=0;
 <?php
 $view_problem=array();
 
-// total submit
-$sql="SELECT count(*) FROM solution WHERE problem_id=?";
-$result=pdo_query($sql,$id) ;
-$row=$result[0];
+// 提交/通过统计直接汇总 solution，与题目页共用同一口径。
+$problem_stats = oj_problem_stats($id);
+if (!is_array($problem_stats)) $problem_stats = oj_problem_stats_empty();
 $view_problem[0][0]=$MSG_SUBMIT;
-$view_problem[0][1]=$row[0];
-$total=intval($row[0]);
-
-
-// total users
-$sql="SELECT count(DISTINCT user_id) FROM solution WHERE problem_id=?";
-$result=pdo_query( $sql,$id);
-$row=$result[0];
+$view_problem[0][1]=$problem_stats['submit'];
+$total=$problem_stats['submit'];
 
 $view_problem[1][0]="$MSG_USER($MSG_SUBMIT)";
-$view_problem[1][1]=$row[0];
-$total_users=$row[0];
+$view_problem[1][1]=$problem_stats['users'];
+$total_users=$problem_stats['users'];
 
-
-// ac users
-$sql="SELECT count(DISTINCT user_id) FROM solution WHERE problem_id=? AND result='4'";
-$result=pdo_query( $sql,$id);
- $row=$result[0];
-$acuser=intval($row[0]);
-
+$acuser=$problem_stats['accepted_users'];
 $view_problem[2][0]="$MSG_USER($MSG_SOVLED)";
-$view_problem[2][1]=$row[0];
+$view_problem[2][1]=$acuser;
 
 
 //for ($i=4;$i<12;$i++){
         $i=0;
-        $sql="SELECT result,count(1) FROM solution WHERE problem_id=? AND result>=4 group by result order by result";
+        $sql="SELECT s.result,count(1) FROM solution s WHERE s.problem_id=? AND s.result>=4 AND ".oj_problem_star_contest_filter_sql('s')." group by s.result order by s.result";
         $result=pdo_query( $sql, $id);
         if($result) foreach($result as $row){
 
@@ -100,8 +89,8 @@ $flag=($rrs===false||count($rrs)==0);
 // check whether the problem is ACed by user
 $AC=false;
 if (isset($OJ_AUTO_SHARE)&&$OJ_AUTO_SHARE&&isset($_SESSION[$OJ_NAME.'_'.'user_id'])){
-        $sql="SELECT 1 FROM solution where
-                        result=4 and problem_id=? and user_id=?";
+        $sql="SELECT 1 FROM solution s where
+                        s.result=4 and s.problem_id=? and s.user_id=? AND ".oj_problem_star_contest_filter_sql('s');
         $rrs=pdo_query( $sql,$id, $_SESSION[$OJ_NAME.'_'.'user_id']);
         $AC=($rrs!==false&&count($rrs)>0);
         
@@ -134,8 +123,8 @@ FROM (
            PARTITION BY user_id
            ORDER BY time,memory,code_length,in_date,solution_id
          ) best_rank
-  FROM solution
-  WHERE problem_id=? AND result=4
+  FROM solution s
+  WHERE s.problem_id=? AND s.result=4 AND ".oj_problem_star_contest_filter_sql('s')."
 ) ranked
 WHERE best_rank=1
 ORDER BY time,memory,code_length,in_date,solution_id
@@ -196,7 +185,7 @@ if(isset($_GET['id'])){
 }
 
 // 可视化：近 30 天提交趋势（走 pid 索引；页面级缓存已生效）
-$sql="SELECT UNIX_TIMESTAMP(date(in_date))*1000 md,count(1) c FROM solution WHERE problem_id=? AND in_date>NOW()-INTERVAL 30 DAY GROUP BY md ORDER BY md";
+$sql="SELECT UNIX_TIMESTAMP(date(s.in_date))*1000 md,count(1) c FROM solution s WHERE s.problem_id=? AND s.in_date>NOW()-INTERVAL 30 DAY AND ".oj_problem_star_contest_filter_sql('s')." GROUP BY md ORDER BY md";
 $result=pdo_query($sql,$id);
 $trend_data=array();
 if($result) foreach($result as $row){ $trend_data[intval($row['md'])]=intval($row['c']); }
@@ -207,7 +196,7 @@ for($i=29;$i>=0;$i--){
     $trend_series[]=array("label"=>date("m-d",$ts),"c"=>isset($trend_data[$md])?$trend_data[$md]:0);
 }
 // 可视化：提交语言分布
-$sql="SELECT language,count(1) c FROM solution WHERE problem_id=? GROUP BY language";
+$sql="SELECT s.language,count(1) c FROM solution s WHERE s.problem_id=? AND ".oj_problem_star_contest_filter_sql('s')." GROUP BY s.language";
 $result=pdo_query($sql,$id);
 $lang_data=array();
 if($result) foreach($result as $row){

@@ -8,7 +8,7 @@ function adv_escape($value) {
 
 // Adventure is always a public practice surface, even for administrators.
 function adv_public_problems() {
-    return pdo_query("SELECT p.problem_id id,p.title,p.source,p.accepted,p.submit FROM problem p
+    return pdo_query("SELECT p.problem_id id,p.title,p.source FROM problem p
         WHERE ".practice_public_sql()." ORDER BY p.problem_id");
 }
 
