@@ -263,7 +263,9 @@ function kg_load_catalog_rows($useCache = false) {
     foreach ($rows as $row) {
         if ($row === false) return $rows;
     }
-    if ($useCache && function_exists('cache_set')) cache_set($cacheKey, $rows, 60);
+    if ($useCache && function_exists('cache_set') && empty($GLOBALS['OJ_PROBLEM_STATS_SNAPSHOT_FAILED'])) {
+        cache_set($cacheKey, $rows, 60);
+    }
     return $rows;
 }
 
