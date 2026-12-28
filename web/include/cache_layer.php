@@ -101,7 +101,7 @@ if (!function_exists('oj_problem_stats_cache_ttl')) {
      * 同一时刻读取同一份统计快照，不能各自设置 TTL。
      */
     function oj_problem_stats_cache_ttl() {
-        return 30;
+        return 60;
     }
 }
 

@@ -259,12 +259,12 @@ function kg_load_catalog_rows($useCache = false) {
         pdo_query("SELECT a.node_id,a.tag_text FROM knowledge_node_tag_alias a JOIN knowledge_node n ON n.id=a.node_id AND n.status=1 ORDER BY a.tag_text,a.node_id"),
         $problemRows,
     );
-    // 只要有一条读失败就不写缓存，避免把一次数据库抖动固定 60 秒。
+    // 只要有一条读失败就不写缓存，避免把一次数据库抖动固定一个统计桶。
     foreach ($rows as $row) {
         if ($row === false) return $rows;
     }
     if ($useCache && function_exists('cache_set') && empty($GLOBALS['OJ_PROBLEM_STATS_SNAPSHOT_FAILED'])) {
-        cache_set($cacheKey, $rows, 60);
+        cache_set($cacheKey, $rows, oj_problem_stats_cache_ttl());
     }
     return $rows;
 }
