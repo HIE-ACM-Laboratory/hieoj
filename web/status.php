@@ -26,6 +26,7 @@ if(isset($OJ_LANG)){
     require_once("./lang/$OJ_LANG.php");
 }
 require_once("./include/const.inc.php");
+$oj_test_run_label = isset($MSG_TR) && $MSG_TR !== '' ? $MSG_TR : 'Test Run';
 
 if($OJ_TEMPLATE!="classic")
     $judge_color=Array(
@@ -57,7 +58,9 @@ if($OJ_TEMPLATE!="classic")
 $str2=$statusAdventureQuery;
 $lock=false;
 $lock_time=date("Y-m-d H:i:s",time());
-$sql="WHERE solution.problem_id>0 ";
+// 状态列表对登录和未登录用户展示同一批提交；题号为 0 的测试运行也保留，
+// 否则最新提交里会缺少测试运行记录，看起来像“最新提交看不到”。
+$sql="WHERE 1 ";
 
 // ============================================================
 // 反枚举（2026-09-10，详见 /opt/hnieoj-docker/README-operations.md）
@@ -103,16 +106,8 @@ if (isset($_GET['cid'])){
     //require_once("contest-header.php");
 }else{
     //require_once("oj-header.php");
-    if(isset($_SESSION[$OJ_NAME.'_'.'administrator'])
-        ||isset($_SESSION[$OJ_NAME.'_'.'source_browser'])
-        ||(isset($_SESSION[$OJ_NAME.'_'.'user_id'])
-            &&(isset($_GET['user_id'])&&$_GET['user_id']==$_SESSION[$OJ_NAME.'_'.'user_id']))
-    ){
-        if ($_SESSION[$OJ_NAME.'_'.'user_id']!="guest")
-            $sql="WHERE 1 ";
-    }else{
-        $sql="WHERE solution.problem_id>0 ";
-    }
+    // 匿名访客与登录用户读取相同的状态列表（不再过滤 problem_id=0 的测试运行）。
+    $sql="WHERE 1 ";
 }
 $start_first=true;
 $order_str=" ORDER BY `solution_id` DESC ";
@@ -251,18 +246,6 @@ if ($editorial_prompt_sid && $__oj_logged_in && !isset($OJ_ON_SITE_CONTEST_ID) &
         }
     }
 }
-// 性能优化：预取本页涉及的比赛结束时间，避免每行一次 is_running() 查询
-$contest_times=array();
-$now_ts=time();
-if($rows_cnt>0){
-    $cids=array();
-    foreach($result as $row){ $c=intval($row['contest_id']); if($c>0) $cids[$c]=1; }
-    if(!empty($cids)){
-        $cid_list=implode(",", array_keys($cids));
-        $ct=pdo_query("SELECT contest_id, end_time FROM contest WHERE contest_id IN ($cid_list)");
-        foreach($ct as $crow){ $contest_times[$crow['contest_id']]=strtotime($crow['end_time']); }
-    }
-}
 $top=$bottom=-1;
 $cnt=0;
 if ($start_first){
@@ -289,12 +272,6 @@ for ($i=0;$i<$rows_cnt;$i++){
 
     if ($top==-1) $top=$row['solution_id'];
     $bottom=$row['solution_id'];
-    $cid_row=intval($row['contest_id']);
-    $is_running_flag=($cid_row>0&&isset($contest_times[$cid_row]))?($contest_times[$cid_row]>$now_ts):false;
-    $flag=(!$is_running_flag) ||
-        isset($_SESSION[$OJ_NAME.'_'.'source_browser']) ||
-        isset($_SESSION[$OJ_NAME.'_'.'administrator']) ||
-        (isset($_SESSION[$OJ_NAME.'_'.'user_id'])&&!strcmp($row['user_id'],$_SESSION[$OJ_NAME.'_'.'user_id']));
 
     $cnt=1-$cnt;
 
@@ -329,11 +306,17 @@ for ($i=0;$i<$rows_cnt;$i++){
             $view_status[$i][3].= $row['problem_id'];
         }
         $view_status[$i][3].="</div></a>";
-    }else{
+    }else if (intval($row['problem_id']) > 0) {
         $view_status[$i][3]= "<div class=center><a href='problem.php?id=".$row['problem_id'].htmlspecialchars($statusAdventureQuery,ENT_QUOTES,'UTF-8')."'>".$row['problem_id']."</a></div>";
+    }else{
+        // 测试运行（problem_id=0）没有题目可跳转，直接展示标记。
+        $view_status[$i][3]= "<div class=center>".intval($row['problem_id'])."</div>";
     }
 
-    if ($row['contest_id']>0) {
+    if (intval($row['problem_id']) <= 0) {
+        // 测试运行（包括比赛内测试运行 problem_id=0）没有可跳转的题目，统一展示标记。
+        $view_status[$i][4]= "<div class=center>".htmlspecialchars($oj_test_run_label, ENT_QUOTES, 'UTF-8')."</div>";
+    }else if ($row['contest_id']>0) {
         $view_status[$i][4]= "<div class=center><a href='problem.php?cid=".$row['contest_id']."&pid=".$row['num']."'>";
 
         $view_status[$i][4].= $oj_title;
@@ -447,41 +430,29 @@ for ($i=0;$i<$rows_cnt;$i++){
 
 
 
-    if ($flag){
-
-
-        if ($row['result']>=4){
-            $view_status[$i][6]= "<div id=center class=red>".$row['memory']."</div>";
-            $view_status[$i][7]= "<div id=center class=red>".$row['time']."</div>";
-            //echo "=========".$row['memory']."========";
-        }else{
-            $view_status[$i][6]= "---";
-            $view_status[$i][7]= "---";
-
-        }
-        //echo $row['result'];
-        if (!(isset($_SESSION[$OJ_NAME.'_'.'user_id'])&&strtolower($row['user_id'])==strtolower($_SESSION[$OJ_NAME.'_'.'user_id']) || isset($_SESSION[$OJ_NAME.'_'.'source_browser']))){
-            $view_status[$i][8]=$language_name[$row['language']];
-        }else{
-
-            $view_status[$i][8]= "<a target=_blank href=showsource.php?id=".$row['solution_id'].">".$language_name[$row['language']]."</a>";
-            if($row["problem_id"]>0){
-                if ($row['contest_id']>0) {
-                    $view_status[$i][8].= "/<a target=_self href=\"submitpage.php?cid=".$row['contest_id']."&pid=".$row['num']."&sid=".$row['solution_id']."\">Edit</a>";
-                }else{
-                    $view_status[$i][8].= "/<a target=_self href=\"submitpage.php?id=".$row['problem_id']."&sid=".$row['solution_id'].htmlspecialchars($statusAdventureQuery,ENT_QUOTES,'UTF-8')."\">Edit</a>";
-                }
+    /* OJ_STATUS_RUNTIME_BEGIN (bounded render block for web/tests/status_list_visibility_test.php) */
+    // 内存、耗时、语言和代码长度对所有人可见；源代码链接仍只对本人和有 source_browser 权限的查看者开放。
+    if ($row['result']>=4){
+        $view_status[$i][6]= "<div id=center class=red>".$row['memory']."</div>";
+        $view_status[$i][7]= "<div id=center class=red>".$row['time']."</div>";
+    }else{
+        $view_status[$i][6]= "---";
+        $view_status[$i][7]= "---";
+    }
+    if (!(isset($_SESSION[$OJ_NAME.'_'.'user_id'])&&strtolower($row['user_id'])==strtolower($_SESSION[$OJ_NAME.'_'.'user_id']) || isset($_SESSION[$OJ_NAME.'_'.'source_browser']))){
+        $view_status[$i][8]=$language_name[$row['language']];
+    }else{
+        $view_status[$i][8]= "<a target=_blank href=showsource.php?id=".$row['solution_id'].">".$language_name[$row['language']]."</a>";
+        if($row["problem_id"]>0){
+            if ($row['contest_id']>0) {
+                $view_status[$i][8].= "/<a target=_self href=\"submitpage.php?cid=".$row['contest_id']."&pid=".$row['num']."&sid=".$row['solution_id']."\">Edit</a>";
+            }else{
+                $view_status[$i][8].= "/<a target=_self href=\"submitpage.php?id=".$row['problem_id']."&sid=".$row['solution_id'].htmlspecialchars($statusAdventureQuery,ENT_QUOTES,'UTF-8')."\">Edit</a>";
             }
         }
-        $view_status[$i][9]= $row['code_length']." B";
-
-    }else
-    {
-        $view_status[$i][6]="----";
-        $view_status[$i][7]="----";
-        $view_status[$i][8]="----";
-        $view_status[$i][9]="----";
     }
+    $view_status[$i][9]= $row['code_length']." B";
+    /* OJ_STATUS_RUNTIME_END */
     $view_status[$i][10]= $row['in_date'];
     if (isset($_SESSION[$OJ_NAME.'_'.'administrator'])) {
         $view_status[$i][11]= htmlentities($row['judger'], ENT_QUOTES, "UTF-8");
