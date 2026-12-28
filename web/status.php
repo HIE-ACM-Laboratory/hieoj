@@ -246,18 +246,6 @@ if ($editorial_prompt_sid && $__oj_logged_in && !isset($OJ_ON_SITE_CONTEST_ID) &
         }
     }
 }
-// 性能优化：预取本页涉及的比赛结束时间，避免每行一次 is_running() 查询
-$contest_times=array();
-$now_ts=time();
-if($rows_cnt>0){
-    $cids=array();
-    foreach($result as $row){ $c=intval($row['contest_id']); if($c>0) $cids[$c]=1; }
-    if(!empty($cids)){
-        $cid_list=implode(",", array_keys($cids));
-        $ct=pdo_query("SELECT contest_id, end_time FROM contest WHERE contest_id IN ($cid_list)");
-        foreach($ct as $crow){ $contest_times[$crow['contest_id']]=strtotime($crow['end_time']); }
-    }
-}
 $top=$bottom=-1;
 $cnt=0;
 if ($start_first){
@@ -284,15 +272,6 @@ for ($i=0;$i<$rows_cnt;$i++){
 
     if ($top==-1) $top=$row['solution_id'];
     $bottom=$row['solution_id'];
-    $cid_row=intval($row['contest_id']);
-    $is_running_flag=($cid_row>0&&isset($contest_times[$cid_row]))?($contest_times[$cid_row]>$now_ts):false;
-    // 匿名访客按与管理员/本人一致的口径展示内存、耗时、语言和代码长度；
-    // 已登录的非特权用户查看比赛进行中的他人提交时仍保持原有隐藏逻辑。
-    $flag=(!$is_running_flag) ||
-        isset($_SESSION[$OJ_NAME.'_'.'source_browser']) ||
-        isset($_SESSION[$OJ_NAME.'_'.'administrator']) ||
-        (isset($_SESSION[$OJ_NAME.'_'.'user_id'])&&!strcmp($row['user_id'],$_SESSION[$OJ_NAME.'_'.'user_id'])) ||
-        !$__oj_logged_in;
 
     $cnt=1-$cnt;
 
@@ -451,41 +430,29 @@ for ($i=0;$i<$rows_cnt;$i++){
 
 
 
-    if ($flag){
-
-
-        if ($row['result']>=4){
-            $view_status[$i][6]= "<div id=center class=red>".$row['memory']."</div>";
-            $view_status[$i][7]= "<div id=center class=red>".$row['time']."</div>";
-            //echo "=========".$row['memory']."========";
-        }else{
-            $view_status[$i][6]= "---";
-            $view_status[$i][7]= "---";
-
-        }
-        //echo $row['result'];
-        if (!(isset($_SESSION[$OJ_NAME.'_'.'user_id'])&&strtolower($row['user_id'])==strtolower($_SESSION[$OJ_NAME.'_'.'user_id']) || isset($_SESSION[$OJ_NAME.'_'.'source_browser']))){
-            $view_status[$i][8]=$language_name[$row['language']];
-        }else{
-
-            $view_status[$i][8]= "<a target=_blank href=showsource.php?id=".$row['solution_id'].">".$language_name[$row['language']]."</a>";
-            if($row["problem_id"]>0){
-                if ($row['contest_id']>0) {
-                    $view_status[$i][8].= "/<a target=_self href=\"submitpage.php?cid=".$row['contest_id']."&pid=".$row['num']."&sid=".$row['solution_id']."\">Edit</a>";
-                }else{
-                    $view_status[$i][8].= "/<a target=_self href=\"submitpage.php?id=".$row['problem_id']."&sid=".$row['solution_id'].htmlspecialchars($statusAdventureQuery,ENT_QUOTES,'UTF-8')."\">Edit</a>";
-                }
+    /* OJ_STATUS_RUNTIME_BEGIN (bounded render block for web/tests/status_list_visibility_test.php) */
+    // 内存、耗时、语言和代码长度对所有人可见；源代码链接仍只对本人和有 source_browser 权限的查看者开放。
+    if ($row['result']>=4){
+        $view_status[$i][6]= "<div id=center class=red>".$row['memory']."</div>";
+        $view_status[$i][7]= "<div id=center class=red>".$row['time']."</div>";
+    }else{
+        $view_status[$i][6]= "---";
+        $view_status[$i][7]= "---";
+    }
+    if (!(isset($_SESSION[$OJ_NAME.'_'.'user_id'])&&strtolower($row['user_id'])==strtolower($_SESSION[$OJ_NAME.'_'.'user_id']) || isset($_SESSION[$OJ_NAME.'_'.'source_browser']))){
+        $view_status[$i][8]=$language_name[$row['language']];
+    }else{
+        $view_status[$i][8]= "<a target=_blank href=showsource.php?id=".$row['solution_id'].">".$language_name[$row['language']]."</a>";
+        if($row["problem_id"]>0){
+            if ($row['contest_id']>0) {
+                $view_status[$i][8].= "/<a target=_self href=\"submitpage.php?cid=".$row['contest_id']."&pid=".$row['num']."&sid=".$row['solution_id']."\">Edit</a>";
+            }else{
+                $view_status[$i][8].= "/<a target=_self href=\"submitpage.php?id=".$row['problem_id']."&sid=".$row['solution_id'].htmlspecialchars($statusAdventureQuery,ENT_QUOTES,'UTF-8')."\">Edit</a>";
             }
         }
-        $view_status[$i][9]= $row['code_length']." B";
-
-    }else
-    {
-        $view_status[$i][6]="----";
-        $view_status[$i][7]="----";
-        $view_status[$i][8]="----";
-        $view_status[$i][9]="----";
     }
+    $view_status[$i][9]= $row['code_length']." B";
+    /* OJ_STATUS_RUNTIME_END */
     $view_status[$i][10]= $row['in_date'];
     if (isset($_SESSION[$OJ_NAME.'_'.'administrator'])) {
         $view_status[$i][11]= htmlentities($row['judger'], ENT_QUOTES, "UTF-8");
