@@ -12,6 +12,7 @@
 $GLOBALS['problem_stats_queries'] = array();
 $GLOBALS['problem_stats_fail_solution_query'] = false;
 $GLOBALS['problem_stats_cache_sets'] = 0;
+$GLOBALS['problem_stats_cache'] = array();
 
 function pdo_query($sql) {
     $GLOBALS['problem_stats_queries'][] = $sql;
@@ -33,11 +34,12 @@ function pdo_query($sql) {
 }
 
 function cache_get($key) {
-    return false;
+    return isset($GLOBALS['problem_stats_cache'][$key]) ? $GLOBALS['problem_stats_cache'][$key] : false;
 }
 
 function cache_set($key, $value, $ttl = 0) {
     $GLOBALS['problem_stats_cache_sets']++;
+    $GLOBALS['problem_stats_cache'][$key] = $value;
     return true;
 }
 
@@ -67,11 +69,26 @@ expect_equal(oj_problem_stats(0), array('submit'=>0, 'accepted'=>0, 'users'=>0, 
 expect_equal(count($GLOBALS['problem_stats_queries']), 2, '非法题号不产生查询');
 expect_equal(oj_problem_stats_for_ids(array()), array(), '空题号列表直接返回空数组');
 
+// 热路径可开启短缓存：首次查询写入，命中后不再查库；失败结果不缓存。
+$GLOBALS['problem_stats_cache_sets'] = 0;
+$cachedStats = oj_problem_stats(4219, 5);
+expect_equal($cachedStats, array('submit'=>1848, 'accepted'=>980, 'users'=>850, 'accepted_users'=>831), '短缓存首次仍返回正确统计');
+expect_equal($GLOBALS['problem_stats_cache_sets'], 1, '成功的短缓存结果写入缓存');
+expect_equal(count($GLOBALS['problem_stats_queries']), 3, '短缓存首次查询一次数据库');
+oj_problem_stats(4219, 5);
+expect_equal(count($GLOBALS['problem_stats_queries']), 3, '短缓存命中后不再查询数据库');
+
+$GLOBALS['problem_stats_fail_solution_query'] = true;
+expect_equal(oj_problem_stats(9999, 5), false, '开启短缓存时查询失败仍返回 false');
+expect_equal(count($GLOBALS['problem_stats_queries']), 4, '开启短缓存时失败场景查询一次');
+expect_equal($GLOBALS['problem_stats_cache_sets'], 1, '失败结果不写入短缓存');
+$GLOBALS['problem_stats_fail_solution_query'] = false;
+
 // 聚合查询失败必须和“没有提交”区分开，否则调用方会把全 0 结果写入缓存。
 $GLOBALS['problem_stats_fail_solution_query'] = true;
 expect_equal(oj_problem_stats(4219), false, '聚合查询失败时单题统计返回 false');
 expect_equal(oj_problem_stats_for_ids(array(4219)), false, '聚合查询失败时批量统计返回 false');
-expect_equal(count($GLOBALS['problem_stats_queries']), 4, '失败场景各自只查询一次');
+expect_equal(count($GLOBALS['problem_stats_queries']), 6, '失败场景各自只查询一次');
 $GLOBALS['problem_stats_fail_solution_query'] = false;
 
 require_once(dirname(__FILE__).'/../include/knowledge_graph.inc.php');
@@ -91,10 +108,16 @@ $submitSource = file_get_contents(dirname(__FILE__).'/../submitpage.php');
 $statusSource = file_get_contents(dirname(__FILE__).'/../problemstatus.php');
 $problemsetSource = file_get_contents(dirname(__FILE__).'/../problemset.php');
 $knowledgeSource = file_get_contents(dirname(__FILE__).'/../include/knowledge_graph.inc.php');
+$adminSource = file_get_contents(dirname(__FILE__).'/../admin/problem_list.php');
+$adventureRouteSource = file_get_contents(dirname(__FILE__).'/../include/adventure_route.inc.php');
+$adventureSource = file_get_contents(dirname(__FILE__).'/../include/adventure.inc.php');
 expect_equal(strpos($problemSource, 'oj_problem_stats($id)') !== false, true, '题目页使用实时统计');
-expect_equal(strpos($submitSource, 'oj_problem_stats($problem_id)') !== false, true, '提交页使用实时统计');
+expect_equal(strpos($submitSource, 'oj_problem_stats($problem_id, 5)') !== false, true, '提交页使用实时统计并开启短缓存');
 expect_equal(strpos($statusSource, 'oj_problem_stats($id)') !== false, true, '统计页使用同一实时统计入口');
-expect_equal(strpos($problemsetSource, 'oj_problem_stats_for_ids') !== false, true, '题库列表使用实时统计');
+expect_equal(strpos($problemsetSource, 'oj_problem_stats_for_ids(array_keys($page_problem_ids), 5)') !== false, true, '题库列表使用实时统计并开启短缓存');
 expect_equal(strpos($knowledgeSource, 'oj_problem_stats_for_ids') !== false, true, '知识地图使用实时统计');
+expect_equal(strpos($adminSource, 'oj_problem_stats_for_ids') !== false, true, '管理题目列表使用实时统计');
+expect_equal(strpos($adventureRouteSource, 'oj_problem_stats_for_ids') !== false, true, '冒险路线使用实时统计');
+expect_equal(strpos($adventureSource, 'p.accepted,p.submit') === false, true, '冒险公开题清单不再读取题表旧统计字段');
 
 echo "PASS: problem statistics share one live solution aggregate\n";

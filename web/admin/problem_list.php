@@ -1,6 +1,7 @@
 <?php
 require("admin-header.php");
 require_once("../include/set_get_key.php");
+require_once("../include/problem_stats.inc.php");
 
 if(!(isset($_SESSION[$OJ_NAME.'_'.'administrator'])||isset($_SESSION[$OJ_NAME.'_'.'contest_creator'])||isset($_SESSION[$OJ_NAME.'_'.'problem_editor']))){
   echo "<a href='../loginpage.php'>Please Login First!</a>";
@@ -66,6 +67,27 @@ if(isset($OJ_LANG)){
                 }else{
                     $sql = "SELECT `problem_id`,`title`,`accepted`,`in_date`,`defunct` FROM `problem` ORDER BY `problem_id` DESC LIMIT $sid, $idsperpage";
                     $result = pdo_query($sql);
+                }
+
+                // 管理列表的通过数也走统一统计；题表旧字段仅作为聚合失败时的降级值。
+                $admin_problem_ids = array();
+                if (is_array($result)) {
+                    foreach ($result as $admin_row) {
+                        $admin_pid = intval($admin_row['problem_id']);
+                        if ($admin_pid > 0) $admin_problem_ids[$admin_pid] = true;
+                    }
+                }
+                if (count($admin_problem_ids)) {
+                    $admin_problem_stats = oj_problem_stats_for_ids(array_keys($admin_problem_ids), 5);
+                    if (is_array($admin_problem_stats)) {
+                        foreach ($result as &$admin_row) {
+                            $admin_pid = intval($admin_row['problem_id']);
+                            if (isset($admin_problem_stats[$admin_pid])) {
+                                $admin_row['accepted'] = $admin_problem_stats[$admin_pid]['accepted'];
+                            }
+                        }
+                        unset($admin_row);
+                    }
                 }
                 ?>
 

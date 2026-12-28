@@ -128,7 +128,8 @@ if (is_array($result) && count($result)) {
 		if ($pid > 0) $page_problem_ids[$pid] = true;
 	}
 	if (count($page_problem_ids)) {
-		$page_stats = oj_problem_stats_for_ids(array_keys($page_problem_ids));
+		// 题库列表没有整页缓存，聚合结果缓存 5 秒，避免每次请求都扫一遍当前页题目。
+		$page_stats = oj_problem_stats_for_ids(array_keys($page_problem_ids), 5);
 		// 聚合失败时保留题表字段作为降级展示，不让整页变成 0。
 		if ($page_stats !== false) {
 			foreach ($result as &$row) {

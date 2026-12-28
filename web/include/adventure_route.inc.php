@@ -1,15 +1,22 @@
 <?php
 require_once __DIR__.'/adventure.inc.php';
 require_once __DIR__.'/transactional_db.inc.php';
+require_once __DIR__.'/problem_stats.inc.php';
 
 function adventure_route_from_daily($daily) {
     $ids = array(intval($daily['problem1']), intval($daily['problem2']), intval($daily['problem3']));
+    // 路线上的题面信息与全站统计分开读取，统计统一来自 solution 汇总。
+    $stats = oj_problem_stats_for_ids($ids, 5);
+    if (!is_array($stats)) $stats = array();
     $problems = array();
     foreach ($ids as $id) {
-        $row = oj_query('SELECT problem_id id,title,source,accepted,submit FROM problem WHERE problem_id=?', array($id))->fetch(PDO::FETCH_ASSOC);
+        $row = oj_query('SELECT problem_id id,title,source FROM problem WHERE problem_id=?', array($id))->fetch(PDO::FETCH_ASSOC);
         // A stop whose problem disappeared is kept as a placeholder so the day's
         // route stays readable and can be rebuilt, instead of failing the page.
-        $problems[] = $row ?: array('id' => $id, 'title' => '', 'source' => '', 'accepted' => 0, 'submit' => 0);
+        if (!$row) $row = array('id' => $id, 'title' => '', 'source' => '');
+        $row['accepted'] = isset($stats[$id]) ? $stats[$id]['accepted'] : 0;
+        $row['submit'] = isset($stats[$id]) ? $stats[$id]['submit'] : 0;
+        $problems[] = $row;
     }
     return array('day' => $daily['route_date'], 'problems' => $problems, 'start' => strtotime($daily['start_time']), 'mode' => $daily['mode'], 'node' => $daily['node'], 'cursor' => intval($daily['cursor_id']));
 }
