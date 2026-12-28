@@ -5,10 +5,11 @@
  * problem.submit / problem.accepted 是题目表上的历史缓存字段：判题端只重算
  * accepted，submit 不会随每次提交更新，重新导入或清理提交后也不会回落。
  * 题目页、提交页、统计页、题库列表、管理题目列表、知识地图和冒险路线都直接汇总
- * solution 表，保证展示口径一致；高频页面可传短 TTL 缓存，避免每次请求都扫表。
+ * solution 表，保证展示口径一致。
  *
- * 统计遵循站点“通过统计”口径：进行中的 contest_type & 16 比赛中的题目
- * 不计入（与 problem_rating.inc.php 及判题端更新 problem.accepted 的过滤一致）。
+ * 所有页面共用同一个缓存桶（见 cache_layer.php 的 oj_problem_stats_cache_ttl），
+ * 每个桶只生成一份全站题目统计快照，因此同一时刻各页面看到的数字严格一致；
+ * 查询失败不写缓存，下一次请求会重试。
  */
 
 require_once(dirname(__FILE__).'/problem_rating.inc.php');
@@ -20,47 +21,60 @@ function oj_problem_stats_empty() {
 }
 
 /**
- * 批量读取题目的提交统计。
+ * 当前缓存桶内所有题目的统计快照。
  *
- * @param array $problemIds 题号列表，重复和非法值会被忽略
- * @param int $cacheTtl 允许短时间缓存结果（秒）；0 表示不缓存，查询失败永远不缓存
+ * 同一桶内所有页面共用这一份数据；刷新时一次聚合全部题目，避免不同页面按
+ * 各自的题号集合在不同时间点刷新，出现同一道题数字不一致。
+ *
  * @return array|false 题号 => array('submit', 'accepted', 'users', 'accepted_users')；查询失败返回 false
  */
-function oj_problem_stats_for_ids($problemIds, $cacheTtl = 0) {
+function oj_problem_stats_snapshot() {
+    static $memo = null;
+    if (is_array($memo)) return $memo;
+
+    global $OJ_NAME;
+    $cacheKey = 'oj_problem_stats_snapshot_v2_'
+        .(isset($OJ_NAME) ? $OJ_NAME : '').'_'
+        .(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '').'_'
+        .oj_problem_stats_cache_bucket();
+    $cached = cache_get($cacheKey);
+    if (is_array($cached)) {
+        $memo = $cached;
+        return $memo;
+    }
+
+    $problemRows = pdo_query("SELECT problem_id FROM problem");
+    if (!is_array($problemRows)) {
+        $GLOBALS['OJ_PROBLEM_STATS_SNAPSHOT_FAILED'] = true;
+        return false;
+    }
     $ids = array();
-    foreach ((array)$problemIds as $problemId) {
-        $problemId = intval($problemId);
+    foreach ($problemRows as $row) {
+        if (!is_array($row)) continue;
+        $problemId = intval($row['problem_id']);
         if ($problemId > 0) $ids[$problemId] = true;
     }
-    if (!count($ids)) return array();
-
-    $cacheTtl = intval($cacheTtl);
-    $cacheKey = null;
-    if ($cacheTtl > 0) {
-        global $OJ_NAME;
-        $sortedIds = array_keys($ids);
-        sort($sortedIds);
-        $cacheKey = 'oj_problem_stats_v1_'
-            .(isset($OJ_NAME) ? $OJ_NAME : '').'_'
-            .(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '').'_'
-            .md5(implode(',', $sortedIds));
-        $cached = cache_get($cacheKey);
-        if (is_array($cached)) return $cached;
+    if (!count($ids)) {
+        $memo = array();
+        cache_set($cacheKey, $memo, oj_problem_stats_cache_ttl());
+        return $memo;
     }
 
-    $idList = implode(',', array_keys($ids));
     $rows = pdo_query(
         "SELECT s.problem_id,COUNT(*) AS submit,".
         "COALESCE(SUM(CASE WHEN s.result=4 THEN 1 ELSE 0 END),0) AS accepted,".
         "COUNT(DISTINCT s.user_id) AS users,".
         "COUNT(DISTINCT CASE WHEN s.result=4 THEN s.user_id END) AS accepted_users ".
-        "FROM solution s WHERE s.problem_id IN (".$idList.") AND ".oj_problem_star_contest_filter_sql('s').
+        "FROM solution s WHERE s.problem_id>0 AND ".oj_problem_star_contest_filter_sql('s').
         " GROUP BY s.problem_id"
     );
+    if (!is_array($rows)) {
+        $GLOBALS['OJ_PROBLEM_STATS_SNAPSHOT_FAILED'] = true;
+        return false;
+    }
 
-    // 查询失败不能伪装成“没有提交”，否则调用方会把全 0 写入缓存。
-    if (!is_array($rows)) return false;
     $stats = array();
+    foreach (array_keys($ids) as $problemId) $stats[$problemId] = oj_problem_stats_empty();
     foreach ($rows as $row) {
         if (!is_array($row)) continue;
         $problemId = intval($row['problem_id']);
@@ -72,18 +86,39 @@ function oj_problem_stats_for_ids($problemIds, $cacheTtl = 0) {
             'accepted_users' => intval($row['accepted_users']),
         );
     }
-    foreach (array_keys($ids) as $problemId) {
-        if (!isset($stats[$problemId])) $stats[$problemId] = oj_problem_stats_empty();
+    cache_set($cacheKey, $stats, oj_problem_stats_cache_ttl());
+    $memo = $stats;
+    return $memo;
+}
+
+/**
+ * 批量读取指定题目的统计，数据来自当前缓存桶的统一快照。
+ *
+ * @param array $problemIds 题号列表，重复和非法值会被忽略
+ * @return array|false 题号 => array('submit', 'accepted', 'users', 'accepted_users')；查询失败返回 false
+ */
+function oj_problem_stats_for_ids($problemIds) {
+    $ids = array();
+    foreach ((array)$problemIds as $problemId) {
+        $problemId = intval($problemId);
+        if ($problemId > 0) $ids[$problemId] = true;
     }
-    if ($cacheKey !== null) cache_set($cacheKey, $stats, $cacheTtl);
+    if (!count($ids)) return array();
+
+    $snapshot = oj_problem_stats_snapshot();
+    if ($snapshot === false) return false;
+    $stats = array();
+    foreach (array_keys($ids) as $problemId) {
+        $stats[$problemId] = isset($snapshot[$problemId]) ? $snapshot[$problemId] : oj_problem_stats_empty();
+    }
     return $stats;
 }
 
 /** 单个题目的提交统计；题号不存在或没有提交时返回全 0，查询失败返回 false。 */
-function oj_problem_stats($problemId, $cacheTtl = 0) {
+function oj_problem_stats($problemId) {
     $problemId = intval($problemId);
     if ($problemId <= 0) return oj_problem_stats_empty();
-    $stats = oj_problem_stats_for_ids(array($problemId), $cacheTtl);
+    $stats = oj_problem_stats_for_ids(array($problemId));
     if ($stats === false) return false;
     return isset($stats[$problemId]) ? $stats[$problemId] : oj_problem_stats_empty();
 }

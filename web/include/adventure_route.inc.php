@@ -6,7 +6,7 @@ require_once __DIR__.'/problem_stats.inc.php';
 function adventure_route_from_daily($daily) {
     $ids = array(intval($daily['problem1']), intval($daily['problem2']), intval($daily['problem3']));
     // 路线上的题面信息与全站统计分开读取，统计统一来自 solution 汇总。
-    $stats = oj_problem_stats_for_ids($ids, 5);
+    $stats = oj_problem_stats_for_ids($ids);
     if (!is_array($stats)) $stats = array();
     $problems = array();
     foreach ($ids as $id) {

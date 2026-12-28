@@ -1,6 +1,7 @@
 <?php
 $cache_time=30;
         $OJ_CACHE_SHARE=false;
+        $OJ_CACHE_ALIGN_PROBLEM_STATS = true;
         require_once('./include/cache_start.php');
     require_once('./include/db_info.inc.php');
         require_once('./include/setlang.php');

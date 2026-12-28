@@ -114,8 +114,7 @@ if(isset($problem_id) && $problem_id>0){
 	$res=pdo_query($sql,$problem_id);
 	if(!empty($res)) $view_pmeta=$res[0];
 	// 与题目页、统计页共用实时汇总，忽略题表中的历史缓存值。
-	// 提交页没有整页缓存，单题聚合缓存 5 秒，避免热门题每次打开都全量汇总。
-	$problem_stats = oj_problem_stats($problem_id, 5);
+	$problem_stats = oj_problem_stats($problem_id);
 	if (is_array($problem_stats)) {
 		$view_pmeta['submit'] = $problem_stats['submit'];
 		$view_pmeta['accepted'] = $problem_stats['accepted'];

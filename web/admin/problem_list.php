@@ -78,7 +78,7 @@ if(isset($OJ_LANG)){
                     }
                 }
                 if (count($admin_problem_ids)) {
-                    $admin_problem_stats = oj_problem_stats_for_ids(array_keys($admin_problem_ids), 5);
+                    $admin_problem_stats = oj_problem_stats_for_ids(array_keys($admin_problem_ids));
                     if (is_array($admin_problem_stats)) {
                         foreach ($result as &$admin_row) {
                             $admin_pid = intval($admin_row['problem_id']);

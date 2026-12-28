@@ -235,9 +235,9 @@ function kg_index_problems($problemRows, $tagToNodes, $slugs, $acceptedUsers = a
 // 四张表的原始行。知识点目录和题目清单整站共用，主页画像每个访客都会读一次，
 // 所以允许按需缓存（知识地图/管理页仍然每次读最新数据，方便改完标签立刻生效）。
 function kg_load_catalog_rows($useCache = false) {
-    // 缓存键带上站点名和域名，和页缓存一样避免同机多站点互相污染。
+    // 缓存键带上站点名、域名和当前统计桶，保证题目难度与全站题目统计同快照。
     global $OJ_NAME;
-    $cacheKey = 'kg_catalog_v1_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '');
+    $cacheKey = 'kg_catalog_v2_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '').'_'.oj_problem_stats_cache_bucket();
     if ($useCache && function_exists('cache_get')) {
         $cached = cache_get($cacheKey);
         if (is_array($cached) && count($cached) === 4) return $cached;
@@ -267,33 +267,11 @@ function kg_load_catalog_rows($useCache = false) {
     return $rows;
 }
 
-// 所有题目的实时提交统计（含去重 AC 用户数）。与题目页、题库列表共用同一口径，
-// 按站点缓存 5 分钟，避免知识地图/主页画像每次请求都扫一遍 solution 表。
+// 所有题目的实时提交统计（含去重 AC 用户数）。与所有页面共用 problem_stats
+// 的统一快照，不再保留独立的 5 分钟缓存，避免知识地图与题目页数字不同步。
 function kg_problem_stats_map() {
-    static $memo = null;
-    if ($memo !== null) return $memo;
-    global $OJ_NAME;
-    $cacheKey = 'kg_problem_stats_v1_'.(isset($OJ_NAME) ? $OJ_NAME : '').'_'.(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '');
-    if (function_exists('cache_get')) {
-        $cached = cache_get($cacheKey);
-        if (is_array($cached)) {
-            $memo = $cached;
-            return $memo;
-        }
-    }
-    $problemRows = pdo_query("SELECT problem_id FROM problem WHERE defunct='N'");
-    if (!is_array($problemRows)) return array();
-    $ids = array();
-    foreach ($problemRows as $row) {
-        $pid = intval($row['problem_id']);
-        if ($pid > 0) $ids[$pid] = true;
-    }
-    $stats = oj_problem_stats_for_ids(array_keys($ids));
-    // 聚合失败时不写缓存，也不记住空结果，让下一次请求重新尝试。
-    if ($stats === false) return array();
-    if (function_exists('cache_set')) cache_set($cacheKey, $stats, 300);
-    $memo = $stats;
-    return $memo;
+    $stats = oj_problem_stats_snapshot();
+    return is_array($stats) ? $stats : array();
 }
 
 // 每道题去重后的 AC 用户数；数据来自 kg_problem_stats_map()，与题库列表同口径。
