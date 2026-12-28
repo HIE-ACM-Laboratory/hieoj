@@ -21,7 +21,7 @@ function oj_problem_stats_empty() {
  * 批量读取题目的提交统计。
  *
  * @param array $problemIds 题号列表，重复和非法值会被忽略
- * @return array 题号 => array('submit', 'accepted', 'users', 'accepted_users')
+ * @return array|false 题号 => array('submit', 'accepted', 'users', 'accepted_users')；查询失败返回 false
  */
 function oj_problem_stats_for_ids($problemIds) {
     $ids = array();
@@ -41,7 +41,8 @@ function oj_problem_stats_for_ids($problemIds) {
         " GROUP BY s.problem_id"
     );
 
-    if (!is_array($rows)) $rows = array();
+    // 查询失败不能伪装成“没有提交”，否则调用方会把全 0 写入缓存。
+    if (!is_array($rows)) return false;
     $stats = array();
     foreach ($rows as $row) {
         if (!is_array($row)) continue;
@@ -60,10 +61,11 @@ function oj_problem_stats_for_ids($problemIds) {
     return $stats;
 }
 
-/** 单个题目的提交统计；题号不存在或没有提交时返回全 0。 */
+/** 单个题目的提交统计；题号不存在或没有提交时返回全 0，查询失败返回 false。 */
 function oj_problem_stats($problemId) {
     $problemId = intval($problemId);
     if ($problemId <= 0) return oj_problem_stats_empty();
     $stats = oj_problem_stats_for_ids(array($problemId));
+    if ($stats === false) return false;
     return isset($stats[$problemId]) ? $stats[$problemId] : oj_problem_stats_empty();
 }

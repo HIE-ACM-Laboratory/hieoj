@@ -10,9 +10,17 @@
  */
 
 $GLOBALS['problem_stats_queries'] = array();
+$GLOBALS['problem_stats_fail_solution_query'] = false;
+$GLOBALS['problem_stats_cache_sets'] = 0;
 
 function pdo_query($sql) {
     $GLOBALS['problem_stats_queries'][] = $sql;
+    if ($GLOBALS['problem_stats_fail_solution_query'] && stripos($sql, 'FROM solution') !== false) {
+        return false;
+    }
+    if (stripos(ltrim($sql), 'SELECT problem_id FROM problem WHERE defunct') === 0) {
+        return array(array('problem_id' => 4219));
+    }
     return array(
         array(
             'problem_id' => 4219,
@@ -22,6 +30,15 @@ function pdo_query($sql) {
             'accepted_users' => '831',
         ),
     );
+}
+
+function cache_get($key) {
+    return false;
+}
+
+function cache_set($key, $value, $ttl = 0) {
+    $GLOBALS['problem_stats_cache_sets']++;
+    return true;
 }
 
 require_once(dirname(__FILE__).'/../include/problem_stats.inc.php');
@@ -49,6 +66,25 @@ expect_equal(strpos($GLOBALS['problem_stats_queries'][1], 'contest_type & 16') !
 expect_equal(oj_problem_stats(0), array('submit'=>0, 'accepted'=>0, 'users'=>0, 'accepted_users'=>0), '非法题号返回全 0 且不查询数据库');
 expect_equal(count($GLOBALS['problem_stats_queries']), 2, '非法题号不产生查询');
 expect_equal(oj_problem_stats_for_ids(array()), array(), '空题号列表直接返回空数组');
+
+// 聚合查询失败必须和“没有提交”区分开，否则调用方会把全 0 结果写入缓存。
+$GLOBALS['problem_stats_fail_solution_query'] = true;
+expect_equal(oj_problem_stats(4219), false, '聚合查询失败时单题统计返回 false');
+expect_equal(oj_problem_stats_for_ids(array(4219)), false, '聚合查询失败时批量统计返回 false');
+expect_equal(count($GLOBALS['problem_stats_queries']), 4, '失败场景各自只查询一次');
+$GLOBALS['problem_stats_fail_solution_query'] = false;
+
+require_once(dirname(__FILE__).'/../include/knowledge_graph.inc.php');
+$GLOBALS['problem_stats_fail_solution_query'] = true;
+$GLOBALS['problem_stats_cache_sets'] = 0;
+expect_equal(kg_problem_stats_map(), array(), '聚合查询失败时知识地图不返回全 0 统计');
+expect_equal($GLOBALS['problem_stats_cache_sets'], 0, '聚合查询失败时不写 5 分钟缓存');
+
+$GLOBALS['problem_stats_fail_solution_query'] = false;
+$statsMap = kg_problem_stats_map();
+expect_equal(isset($statsMap[4219]), true, '失败后下一次请求会重新聚合并返回数据');
+expect_equal($statsMap[4219], array('submit'=>1848, 'accepted'=>980, 'users'=>850, 'accepted_users'=>831), '重试成功后统计数据正确');
+expect_equal($GLOBALS['problem_stats_cache_sets'], 1, '只有重试成功后才写入缓存');
 
 $problemSource = file_get_contents(dirname(__FILE__).'/../problem.php');
 $submitSource = file_get_contents(dirname(__FILE__).'/../submitpage.php');

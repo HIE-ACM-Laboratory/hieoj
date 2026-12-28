@@ -115,8 +115,10 @@ if(isset($problem_id) && $problem_id>0){
 	if(!empty($res)) $view_pmeta=$res[0];
 	// 与题目页、统计页共用实时汇总，忽略题表中的历史缓存值。
 	$problem_stats = oj_problem_stats($problem_id);
-	$view_pmeta['submit'] = $problem_stats['submit'];
-	$view_pmeta['accepted'] = $problem_stats['accepted'];
+	if (is_array($problem_stats)) {
+		$view_pmeta['submit'] = $problem_stats['submit'];
+		$view_pmeta['accepted'] = $problem_stats['accepted'];
+	}
 }
 /////////////////////////Template
 require("template/".$OJ_TEMPLATE."/submitpage.php");

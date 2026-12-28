@@ -129,14 +129,17 @@ if (is_array($result) && count($result)) {
 	}
 	if (count($page_problem_ids)) {
 		$page_stats = oj_problem_stats_for_ids(array_keys($page_problem_ids));
-		foreach ($result as &$row) {
-			$pid = intval($row['problem_id']);
-			if (!isset($page_stats[$pid])) continue;
-			$row['submit'] = $page_stats[$pid]['submit'];
-			$row['accepted'] = $page_stats[$pid]['accepted'];
-			$accepted_users_by_problem[$pid] = $page_stats[$pid]['accepted_users'];
+		// 聚合失败时保留题表字段作为降级展示，不让整页变成 0。
+		if ($page_stats !== false) {
+			foreach ($result as &$row) {
+				$pid = intval($row['problem_id']);
+				if (!isset($page_stats[$pid])) continue;
+				$row['submit'] = $page_stats[$pid]['submit'];
+				$row['accepted'] = $page_stats[$pid]['accepted'];
+				$accepted_users_by_problem[$pid] = $page_stats[$pid]['accepted_users'];
+			}
+			unset($row);
 		}
-		unset($row);
 	}
 }
 

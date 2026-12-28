@@ -98,8 +98,20 @@ function pdo_query($sql, ...$args) {
     }
     if (strpos($flat, 'SELECT p.problem_id FROM problem p WHERE') !== false) return kg_public_ids($user);
     if (strpos($flat, 'FROM solution WHERE user_id=? GROUP BY problem_id') !== false) return kg_results($user);
-    // 去重 AC 用户数的聚合查询；离线测试不关心，返回空映射即可退回 AC 提交数。
-    if (strpos($flat, 'COUNT(DISTINCT s.user_id)') !== false) return array();
+    // 题目实时统计聚合：返回与题目夹具一致的提交/通过数据，避免把成功读取误当成无数据。
+    if (strpos($flat, 'FROM solution s WHERE s.problem_id IN') !== false) {
+        $rows = array();
+        foreach (kg_problems() as $problem) {
+            $rows[] = array(
+                'problem_id' => $problem['problem_id'],
+                'submit' => $problem['submit'],
+                'accepted' => $problem['accepted'],
+                'users' => $problem['submit'],
+                'accepted_users' => $problem['accepted'],
+            );
+        }
+        return $rows;
+    }
     if (strpos($flat, 'FROM problem WHERE defunct') !== false) return kg_problems();
     fwrite(STDERR, "UNSTUBBED QUERY: $flat\n");
     return array();

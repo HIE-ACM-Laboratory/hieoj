@@ -289,6 +289,8 @@ function kg_problem_stats_map() {
         if ($pid > 0) $ids[$pid] = true;
     }
     $stats = oj_problem_stats_for_ids(array_keys($ids));
+    // 聚合失败时不写缓存，也不记住空结果，让下一次请求重新尝试。
+    if ($stats === false) return array();
     if (function_exists('cache_set')) cache_set($cacheKey, $stats, 300);
     $memo = $stats;
     return $memo;

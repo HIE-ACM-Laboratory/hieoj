@@ -146,8 +146,10 @@ if (count($result) != 1) {
     $view_title = $row['title'];
     // 提交/通过数按 solution 实时汇总，与统计页保持一致，不读取题表的历史缓存字段。
     $problem_stats = oj_problem_stats($id);
-    $row['submit'] = $problem_stats['submit'];
-    $row['accepted'] = $problem_stats['accepted'];
+    if (is_array($problem_stats)) {
+        $row['submit'] = $problem_stats['submit'];
+        $row['accepted'] = $problem_stats['accepted'];
+    }
 }
 $flag = false;
 if (isset($OJ_NOIP_KEYWORD) && $OJ_NOIP_KEYWORD) {

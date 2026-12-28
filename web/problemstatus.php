@@ -33,6 +33,7 @@ $view_problem=array();
 
 // 提交/通过统计直接汇总 solution，与题目页共用同一口径。
 $problem_stats = oj_problem_stats($id);
+if (!is_array($problem_stats)) $problem_stats = oj_problem_stats_empty();
 $view_problem[0][0]=$MSG_SUBMIT;
 $view_problem[0][1]=$problem_stats['submit'];
 $total=$problem_stats['submit'];
